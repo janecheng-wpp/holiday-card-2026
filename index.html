@@ -18,9 +18,29 @@ canvas{display:block;width:100%;height:100%}
 button{font:inherit;color:#fff;background:var(--accent);border:0;border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:700;box-shadow:0 0 18px rgba(255,62,200,.5)}
 button[aria-pressed="true"]{background:#14c9a8;color:#032}
 #ctr{display:none;background:rgba(6,16,90,.55);color:var(--ink);font-weight:400;box-shadow:none}
+
+#intro{position:fixed;inset:0;z-index:50;perspective:1700px;perspective-origin:50% 50%;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#intro .pn{position:absolute;top:0;width:50%;height:100%;backface-visibility:hidden;will-change:transform,opacity;transition:transform 1.7s cubic-bezier(.65,.02,.2,1),opacity .5s ease 1.3s}
+#intro .pl{left:0;transform-origin:0 50%}#intro .pr{right:0;transform-origin:100% 50%}
+#intro svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 14px rgba(0,0,0,.55))}
+#intro .tx{position:absolute;left:clamp(18px,4vw,56px);top:clamp(22px,5vh,64px);color:#fff;font:300 clamp(11px,1.5vw,19px)/1.25 "Avenir Next","Helvetica Neue",Futura,"Trebuchet MS",sans-serif;letter-spacing:.22em;text-transform:uppercase;text-shadow:0 0 6px rgba(255,255,255,.35);pointer-events:none}
+#intro .lg{position:static;width:clamp(96px,13vw,176px);height:auto;filter:drop-shadow(0 0 6px rgba(255,255,255,.35));display:block;margin:0 0 22px;overflow:visible}
+#intro .sp{position:absolute;left:auto;top:auto;right:clamp(24px,7vw,110px);bottom:clamp(24px,9vh,100px);width:34px;height:34px;pointer-events:none}
+#intro .hint{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom,0px));text-align:center;color:rgba(255,255,255,.85);font:300 12px "Avenir Next","Helvetica Neue",Futura,sans-serif;letter-spacing:.3em;text-transform:uppercase;transition:opacity .4s;animation:hp 2.2s ease-in-out infinite;pointer-events:none}
+@keyframes hp{50%{opacity:.35}}
+#intro.open{pointer-events:none}#intro.open .hint{opacity:0;animation:none}
+#intro.open .pl{transform:rotateY(-112deg);opacity:0}#intro.open .pr{transform:rotateY(112deg);opacity:0}
+body.pre canvas{transform:scale(1.2);filter:brightness(.38);transition:none}
+body.go canvas{transform:scale(1);filter:none;transition:transform 2.3s cubic-bezier(.2,.7,.2,1),filter 1.8s ease .15s}
+body.pre .ui{opacity:0}.ui{transition:opacity .8s ease .9s}
 </style>
 </head>
-<body>
+<body class="pre">
+<div id="intro" role="button" aria-label="Open the card">
+ <div class="pn pl"><svg></svg><div class="tx"><svg class="lg" viewBox="0 0 11 6" shape-rendering="crispEdges"><rect x="8" y="0" width="1.02" height="1.02" fill="#fff"/><rect x="10" y="0" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="4" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="6" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="7" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="9" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="3" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="5" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="8" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="10" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="1" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="2" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="3" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="5" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="6" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="7" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="4" width="1.02" height="1.02" fill="#fff"/><rect x="3" y="4" width="1.02" height="1.02" fill="#fff"/><rect x="5" y="4" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="5" width="1.02" height="1.02" fill="#fff"/><rect x="3" y="5" width="1.02" height="1.02" fill="#fff"/><rect x="5" y="5" width="1.02" height="1.02" fill="#fff"/><rect x="6" y="5" width="1.02" height="1.02" fill="#fff"/><rect x="7" y="5" width="1.02" height="1.02" fill="#fff"/></svg></div></div>
+ <div class="pn pr"><svg></svg></div>
+ <div class="hint">Tap to open</div>
+</div>
 <div class="ui"><div class="chip"><span id="status"></span><button id="cam" aria-pressed="false">Use phone motion</button><button id="ctr">Re-center</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -113,9 +133,9 @@ const glass=new THREE.Mesh(boxG,new THREE.ShaderMaterial({uniforms:glassU,transp
  'float st=smoothstep(.07,0.,abs(vUv.x+vUv.y*.6-.55-eye))*.05;'+
  'gl_FragColor=vec4(vec3(.55,.95,1.)*(.35+f)+vec3(st*3.+dust),f*.3+edge*.18+sm+dust+st);}'}));
 glass.renderOrder=5;scene.add(glass);
-const wall=(map)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0xc8d0e8,{map,transparent:true,opacity:.5}));scene.add(m);return m};
+const wall=(map)=>{const mt=bas(0xffffff,{map,transparent:true,opacity:.62});mt.color.setRGB(1.9,2,2.3);const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mt);scene.add(m);return m};
 const wBack=wall(tBack),wL=wall(tLeft),wR=wall(tRight),wTop=wall(tTop);
-wTop.material=bas(0xc8d0e8,{map:tTop});
+wTop.material=bas(0xffffff,{map:tTop});wTop.material.color.setRGB(1.2,1.3,1.5);
 wL.rotation.y=PI/2;wR.rotation.y=-PI/2;wTop.rotation.x=PI/2;
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0xffffff,{map:tFloor,transparent:true,opacity:.9,depthWrite:false}));
 floor.rotation.x=-PI/2;scene.add(floor);
@@ -374,7 +394,7 @@ function resize(){
   pool.position.set(0,FLOOR+.003,-.28);pool.scale.set(ts/.84,.75*ts/.84,1);
   placed.forEach(o=>{const p=o.userData.p,k=Math.max(sc,.55);o.position.set(p.fx*IW,0,p.z);o.userData.by=FLOOR+.03+p.yf*(IH-FL-.06);o.position.y=o.userData.by;
     if(o.userData.base)o.scale.set(o.userData.base[0]*k,o.userData.base[1]*k,o.userData.base[2]*k);else o.scale.setScalar(k*(p.s||1))});
-  hang.forEach(g=>{const u=g.userData,gs=Math.max(sc,.55)*u.m,len=Math.max(.05,u.f*IH/gs-.05);g.position.set(u.fx*IW,IH/2,u.z);g.scale.setScalar(gs);u.l.scale.set(.0035,len,.0035);u.l.position.y=-len/2;u.k.position.y=-len-(u.hx?.03:.05)});
+  hang.forEach(g=>{const u=g.userData,gs=Math.max(sc,.55)*u.m,len=Math.max(.05,u.f*IH/gs-.05);g.position.set(u.fx*IW,IH/2,u.z);g.scale.setScalar(gs);u.l.scale.set(.0016,len,.0016);u.l.position.y=-len/2;u.k.position.y=-len-(u.hx?.03:.05)});
   strips.forEach(m=>{const u=m.userData,w=IW*u.wf;m.scale.set(w,.02,1);m.position.set(0,u.yf*IH/2,u.z);u.t.repeat.set(w/1.28,1)});
   sideStrips.forEach(m=>{m.position.x=m.userData.sd*(IW/2-.004);m.position.y=m.userData.yf*IH/2});
   snows.forEach(s=>s.pts.scale.set(IW,IH,1));
@@ -535,6 +555,33 @@ function loop(){
   requestAnimationFrame(loop)}
 loop();
 addEventListener('pagehide',()=>{removeEventListener('deviceorientation',onOrient);rt.dispose();renderer.dispose()});
+})();
+</script>
+<script>
+(function(){
+const intro=document.getElementById('intro'),pl=intro.querySelector('.pl svg'),pr=intro.querySelector('.pr svg');
+const NS='http://www.w3.org/2000/svg';
+function build(){
+  const vw=innerWidth,vh=innerHeight,w=vw/2,cy=vh/2,sw=Math.min(vw*.17,vh*.19),sh=Math.min(vh*.3,sw*2.5);
+  [[pl,1],[pr,-1]].forEach(([svg,dir])=>{
+    svg.setAttribute('viewBox','0 0 '+w+' '+vh);svg.innerHTML='';
+    const x=dir>0?w:0,xe=dir>0?w-sw:sw,edgeOuter=dir>0?0:w;
+    const xo=x+dir*1.5,d='M'+edgeOuter+',0 H'+xo+' L'+x+','+(cy-sh)+' Q'+x+','+cy+' '+xe+','+cy+' Q'+x+','+cy+' '+x+','+(cy+sh)+' L'+xo+','+(cy+sh)+' V'+vh+' H'+edgeOuter+' Z';
+    const gid='g'+(dir>0?'l':'r');
+    const defs=document.createElementNS(NS,'defs');
+    defs.innerHTML='<linearGradient id="'+gid+'" x1="'+(dir>0?0:1)+'" y1="0" x2="'+(dir>0?1:0)+'" y2="0"><stop offset="0" stop-color="#c0222d"/><stop offset=".8" stop-color="#b21d29"/><stop offset="1" stop-color="#8e1420"/></linearGradient>'+
+      '<filter id="n'+gid+'"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/></filter>';
+    svg.appendChild(defs);
+    const p=document.createElementNS(NS,'path');p.setAttribute('d',d);p.setAttribute('fill','url(#'+gid+')');svg.appendChild(p);
+    const nz=document.createElementNS(NS,'rect');nz.setAttribute('width',w);nz.setAttribute('height',vh);nz.setAttribute('filter','url(#n'+gid+')');nz.setAttribute('clip-path','none');nz.style.pointerEvents='none';
+    const cp=document.createElementNS(NS,'clipPath');cp.id='c'+gid;const cpp=document.createElementNS(NS,'path');cpp.setAttribute('d',d);cp.appendChild(cpp);defs.appendChild(cp);nz.setAttribute('clip-path','url(#c'+gid+')');svg.appendChild(nz);
+  });
+}
+build();addEventListener('resize',build);
+let opened=false;
+function open(){if(opened)return;opened=true;document.body.classList.remove('pre');document.body.classList.add('go');intro.classList.add('open');setTimeout(()=>{intro.style.display='none'},2300)}
+intro.addEventListener('pointerup',open);
+setTimeout(open,4200);
 })();
 </script>
 </body>
