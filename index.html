@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Christmas Display Case: Head-Coupled Perspective</title>
-<meta name="claude:search" content="A miniature Christmas diorama inside a wooden-framed glass display case, drawn with head-coupled (off-axis) perspective. Move your pointer or head and the screen acts like a real window into the case: side walls, floor and layers of snowmen, pines, gifts, lanterns and baubles shift with parallax. Warm lamp light, soft shadows, drifting snow. Also called fish-tank VR.">
+<meta name="claude:search" content="A miniature Christmas diorama inside a wooden-framed glass display case, drawn with head-coupled (off-axis) perspective. Move your pointer or tilt your phone and the screen acts like a real window into the case: side walls, floor and layers of snowmen, pines, gifts, lanterns and baubles shift with parallax. Warm lamp light, soft shadows, drifting snow. Also called fish-tank VR.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#0b0e16;--ink:#fff3d6;--chip:rgba(14,18,30,.65);--line:rgba(255,243,214,.25);--accent:#ffb454}
@@ -17,12 +17,10 @@ canvas{display:block;width:100%;height:100%}
 button{font:inherit;color:#1b1000;background:var(--accent);border:0;border-radius:999px;padding:6px 14px;cursor:pointer}
 button[aria-pressed="true"]{background:#9be28a}
 #ctr{display:none;background:transparent;color:var(--ink);border:1px solid var(--line)}
-video,#probe{display:none}
 </style>
 </head>
 <body>
-<div class="ui"><div class="chip"><span id="status">Move your pointer to peek into the case</span><button id="cam" aria-pressed="false">Use head tracking</button><button id="ctr">Re-center</button></div></div>
-<video id="vid" playsinline muted></video><canvas id="probe" width="64" height="48"></canvas>
+<div class="ui"><div class="chip"><span id="status">Move your pointer to peek into the case</span><button id="cam" aria-pressed="false">Use phone motion</button><button id="ctr">Re-center</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
@@ -236,46 +234,48 @@ function applyEye(){const n=.05,f=30,k=n/eye.z;
 /* One-Euro filter: steady when still, responsive when moving */
 function OE(mc,b){let x=null,dx=0,t0=0;const a=(te,fc)=>{const r=6.283*fc*te;return r/(r+1)};
   return{f(v,t){if(x===null){x=v;t0=t;return v}const te=Math.max(1e-3,t-t0);t0=t;dx+=a(te,1)*((v-x)/te-dx);x+=a(te,mc+b*Math.abs(dx))*(v-x);return x},reset(){x=null}}}
-const fx=OE(1.2,.04),fy=OE(1.2,.04),fz=OE(.8,.02);
-let pointerUsed=false,camOn=false;
-addEventListener('pointermove',e=>{if(camOn)return;pointerUsed=true;const t=performance.now()/1e3;
+const fx=OE(1.2,.04),fy=OE(1.2,.04);
+let pointerUsed=false,motionOn=false;
+addEventListener('pointermove',e=>{if(motionOn)return;pointerUsed=true;const t=performance.now()/1e3;
   target.x=fx.f((e.clientX/innerWidth-.5)*W*.9,t);target.y=fy.f((.5-e.clientY/innerHeight)*H*.9,t)});
 
-/* optional webcam tracking: native FaceDetector where the browser has it, otherwise a skin-tone blob tracker; calibrated to your neutral pose */
-const vid=document.getElementById('vid'),probe=document.getElementById('probe'),pctx=probe.getContext('2d',{willReadFrequently:true});
+/* phone motion: the phone is the window. Rotation since calibration moves the virtual eye in the device frame, and the off-axis projection does the rest */
 const btn=document.getElementById('cam'),ctr=document.getElementById('ctr'),status=document.getElementById('status');
-let fd=null;if('FaceDetector' in window){try{fd=new FaceDetector({fastMode:true,maxDetectedFaces:1})}catch(e){fd=null}}
-let cal=null,busy=false,calN=0,calS={x:0,y:0,a:0};
-function blob(){pctx.drawImage(vid,0,0,64,48);const d=pctx.getImageData(0,0,64,48).data,pts=[];
-  for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],Y=.299*r+.587*g+.114*b,cb=128-.168736*r-.331264*g+.5*b,cr=128+.5*r-.418688*g-.081312*b;
-    if(Y>50&&cb>77&&cb<127&&cr>133&&cr<173){const p=i>>2;pts.push(p%64,(p/64)|0)}}
-  const n=pts.length/2;if(n<40)return null;let mx=0,my=0;for(let i=0;i<pts.length;i+=2){mx+=pts[i];my+=pts[i+1]}mx/=n;my/=n;
-  let v=0;for(let i=0;i<pts.length;i+=2)v+=(pts[i]-mx)**2+(pts[i+1]-my)**2;const sg=Math.sqrt(v/n);let sx=0,sy=0,m=0;
-  for(let i=0;i<pts.length;i+=2)if(Math.hypot(pts[i]-mx,pts[i+1]-my)<1.6*sg){sx+=pts[i];sy+=pts[i+1];m++}
-  return m>20?{x:sx/m/64,y:sy/m/48,a:Math.sqrt(m/3072)}:null}
-async function sample(){if(fd){const f=await fd.detect(vid);if(!f[0])return null;const b=f[0].boundingBox;return{x:(b.x+b.width/2)/vid.videoWidth,y:(b.y+b.height*.4)/vid.videoHeight,a:b.width/vid.videoWidth}}return blob()}
-async function track(){if(!camOn||busy||vid.readyState<2)return;busy=true;
-  try{const s=await sample();if(s){const t=performance.now()/1e3;
-    if(!cal){calS.x+=s.x;calS.y+=s.y;calS.a+=s.a;if(++calN>=25)cal={x:calS.x/calN,y:calS.y/calN,a:calS.a/calN};status.textContent=cal?'Move your head to look around the case':'Hold still for a moment to calibrate...'}
-    else{target.x=fx.f(-(s.x-cal.x)*W*2.2,t);target.y=fy.f(-(s.y-cal.y)*H*1.8,t);target.z=fz.f(Math.max(.85,Math.min(2.2,BASE_Z-(s.a-cal.a)*2.5)),t)}}}catch(e){}
-  busy=false}
-function recal(){cal=null;calN=0;calS={x:0,y:0,a:0};fx.reset();fy.reset();fz.reset();status.textContent='Hold still for a moment to calibrate...'}
-btn.addEventListener('click',async()=>{
-  if(camOn){camOn=false;btn.setAttribute('aria-pressed','false');btn.textContent='Use head tracking';ctr.style.display='none';
-    if(vid.srcObject){vid.srcObject.getTracks().forEach(t=>t.stop());vid.srcObject=null}status.textContent='Move your pointer to peek into the case';return}
-  try{const s=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240,facingMode:'user'}});
-    vid.srcObject=s;await vid.play();camOn=true;btn.setAttribute('aria-pressed','true');btn.textContent='Tracking on';ctr.style.display='';recal()}
-  catch(err){status.textContent='Camera unavailable here, so the pointer controls the view'}});
-ctr.addEventListener('click',recal);
+const zee=new THREE.Vector3(0,0,1),eul=new THREE.Euler(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5));
+const qNow=new THREE.Quaternion(),qRef=new THREE.Quaternion(),qRel=new THREE.Quaternion(),vv=new THREE.Vector3(),D2R=Math.PI/180;
+let haveRef=false,gotEvent=false;
+function onOrient(e){
+  if(e.alpha===null||e.beta===null||e.gamma===null)return;
+  gotEvent=true;
+  const o=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*D2R;
+  eul.set(e.beta*D2R,e.alpha*D2R,-e.gamma*D2R,'YXZ');qNow.setFromEuler(eul);qNow.multiply(q1);qNow.multiply(q0.setFromAxisAngle(zee,-o));
+  if(!haveRef){qRef.copy(qNow);haveRef=true}
+  qRel.copy(qRef).invert().multiply(qNow).invert();
+  vv.set(0,0,BASE_Z).applyQuaternion(qRel);
+  const t=performance.now()/1e3,g=1.3;
+  target.x=fx.f(Math.max(-.9,Math.min(.9,vv.x*g)),t);target.y=fy.f(Math.max(-.7,Math.min(.7,vv.y*g)),t);
+}
+function disable(){removeEventListener('deviceorientation',onOrient);motionOn=false;fx.reset();fy.reset();
+  btn.setAttribute('aria-pressed','false');btn.textContent='Use phone motion';ctr.style.display='none';status.textContent='Move your pointer to peek into the case'}
+async function enable(){
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    const r=await DeviceOrientationEvent.requestPermission();
+    if(r!=='granted'){status.textContent='Motion access was declined, so the pointer controls the view';return}}}
+  catch(err){status.textContent='Could not ask for motion access, so the pointer controls the view';return}
+  gotEvent=false;haveRef=false;addEventListener('deviceorientation',onOrient);motionOn=true;
+  btn.setAttribute('aria-pressed','true');btn.textContent='Motion on';ctr.style.display='inline-block';status.textContent='Tilt your phone to look around the case';
+  setTimeout(()=>{if(motionOn&&!gotEvent){disable();status.textContent='No motion data here. Open this page directly in Safari on your iPhone'}},1800);
+}
+btn.addEventListener('click',()=>motionOn?disable():enable());
+ctr.addEventListener('click',()=>{haveRef=false;fx.reset();fy.reset()});
 
 /* ---------- animation ---------- */
 const clock=new THREE.Clock(),tree=placed.find(o=>o.userData.star||(o.userData.w)),flick=t=>.5+.5*Math.sin(t*9)*Math.sin(t*5.3);
 function loop(){
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
-  if(!pointerUsed&&!camOn){target.x=Math.sin(t*.45)*W*.28;target.y=Math.sin(t*.31)*H*.14}
-  track();
-  const k=1-Math.exp(-dt*(camOn?6:9));
-  eye.x+=(target.x-eye.x)*k;eye.y+=(target.y-eye.y)*k;eye.z+=((camOn?target.z:BASE_Z)-eye.z)*k;
+  if(!pointerUsed&&!motionOn){target.x=Math.sin(t*.45)*W*.28;target.y=Math.sin(t*.31)*H*.14}
+  const k=1-Math.exp(-dt*(motionOn?6:9));
+  eye.x+=(target.x-eye.x)*k;eye.y+=(target.y-eye.y)*k;eye.z+=(BASE_Z-eye.z)*k;
   lights.forEach(m=>m.scale.setScalar(Math.max(.3,.75+.45*Math.sin(t*3+m.userData.p)+.15*Math.sin(t*11+m.userData.p*3))));
   tree.userData.w.intensity=1.15+.12*Math.sin(t*5)+.05*Math.sin(t*13);
   tree.userData.star.rotation.y=t*.8;tree.userData.star.scale.setScalar(1+.04*Math.sin(t*2));
@@ -288,7 +288,7 @@ function loop(){
   glassU.eye.value=eye.x*.3;
   applyEye();renderer.render(scene,cam);requestAnimationFrame(loop)}
 loop();
-addEventListener('pagehide',()=>{if(vid.srcObject)vid.srcObject.getTracks().forEach(t=>t.stop());renderer.dispose()});
+addEventListener('pagehide',()=>{removeEventListener('deviceorientation',onOrient);renderer.dispose()});
 })();
 </script>
 </body>
