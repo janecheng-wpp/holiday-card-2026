@@ -527,11 +527,13 @@ B.forEach(b=>{const h=Math.hypot(b.x,b.z)||1,nx=b.x/h,nz=b.z/h,o=R(.3,.85);
   b.sd=[nx*o+R(-.1,.1),R(-.05,.5)+(b.y-.45)*.45,(()=>{const r=Math.random();return r<.3?R(-.2,-.05):r<.72?R(.15,.4):R(.62,1.0)})()+nz*.08];b.srx=R(-3,3);b.sry=R(-3,3);b.srz=R(-3,3);b.sdl=(b.r<0?0:b.r/N)*.16+R(0,.04);b.so=[0,0,0];b.keep=Math.random()<.14;b.fly=Math.random()<.2});
 const hexBase=hexG.position.clone();let hexFr=false;const hexMs=[hexHalo,hexW,hexO,hexM],hexRo=hexMs.map(m=>m.renderOrder);function hexFront(on){if(on===hexFr)return;hexFr=on;hexMs.forEach((m,i)=>{m.renderOrder=on?19+i:hexRo[i];if(i===0)return;m.material.depthTest=!on;m.material.transparent=on;m.material.needsUpdate=true})}
 const shkEl=document.getElementById('shk');let shkDone=false;
-shkEl.querySelector('span').textContent=matchMedia('(pointer:coarse)').matches?'Shake or tap':'Press space or click';
+shkEl.querySelector('span').textContent=matchMedia('(pointer:coarse)').matches?'Shake':'Shake';
 setTimeout(()=>{if(!shkDone)shkEl.classList.add('on')},5200);setTimeout(()=>shkEl.classList.remove('on'),19000);
 function shake(amp){shkDone=true;shkEl.classList.remove('on');SHK.want=Math.max(SHK.want,amp||1)}
 addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();shake(1)}});
-addEventListener('click',e=>{if(e.target.closest&&e.target.closest('button'))return;if(document.body.classList.contains('pre'))return;shake(1)});
+let tapD=null;addEventListener('pointerdown',e=>{tapD={x:e.clientX,y:e.clientY,t:performance.now(),b:!!(e.target.closest&&e.target.closest('button'))}},true);
+addEventListener('pointerup',e=>{const d=tapD;tapD=null;if(!d||d.b)return;if(e.target.closest&&e.target.closest('button'))return;if(document.body.classList.contains('pre'))return;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>14||performance.now()-d.t>600)return;shake(1)},true);
+renderer.domElement.style.cursor='pointer';
 const eOut=x=>1-Math.pow(1-x,3),eIO=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,eBack=x=>{const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
 let lastShake=-99;
 const hotTex=(()=>{const c=mk(64,256),x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'rgba(255,60,190,.25)');g.addColorStop(.5,'rgba(255,60,190,.7)');g.addColorStop(1,'rgba(255,120,60,.95)');x.fillStyle=g;x.fillRect(0,0,64,256);
