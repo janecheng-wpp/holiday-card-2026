@@ -228,7 +228,7 @@ float a=.14+rim*.45+edge*.36+glint*.2;if(!gl_FrontFacing)a*=.6;
 gl_FragColor=vec4(c,clamp(a,0.,.92));}`});
 const glassM=new THREE.InstancedMesh(boxG,glassMat,Math.max(1,glassIdx.length));glassM.count=glassIdx.length;glassM.frustumCulled=false;glassM.renderOrder=3;
 
-function setB(i,ox,oy,oz){const b=B[i];D.position.set(b.x+b.fx+ox,b.y+b.fy+oy,b.z+b.fz+oz);D.rotation.set(0,0,0);
+function setB(i,ox,oy,oz,rot){const b=B[i];D.position.set(b.x+b.fx+ox,b.y+b.fy+oy,b.z+b.fz+oz);if(rot)D.rotation.set(rot*b.srx,rot*b.sry,rot*b.srz);else D.rotation.set(0,0,0);
   if(b.gi>=0){D.scale.set(b.sx*.97,b.sy*.97,b.sz*.97);D.updateMatrix();glassM.setMatrixAt(b.gi,D.matrix);D.scale.set(0,0,0)}
   else D.scale.set(b.sx,b.sy,b.sz);
   D.updateMatrix();body.setMatrixAt(i,D.matrix)}
@@ -258,9 +258,9 @@ const HEXF='111101101101111,010110010010111,111001111100111,111001111001111,1011
 const GW=U*.26,GH=UY*.17,glyphs=[];
 B.forEach((b,i)=>{if(b.front&&b.r>1&&b.r<N-2&&b.gi<0&&!inPanel(b.x,b.y)&&Math.random()<.2){b.gl=true;b.col=0x06104a;b.br=1;body.setColorAt(i,col.setHex(b.col));glyphs.push({i,ch:Math.floor(R(0,16)),c:glowCols[Math.floor(R(0,glowCols.length))],next:R(.5,4)})}});
 const glyphM=new THREE.InstancedMesh(boxG,bas(0xffffff),Math.max(1,glyphs.length*15));glyphM.frustumCulled=false;
-function setGlyph(gi){const g=glyphs[gi],b=B[g.i],bits=HEXF[g.ch];
+function setGlyph(gi){const g=glyphs[gi],b=B[g.i],bits=HEXF[g.ch],so=b.so||[0,0,0];
   for(let k=0;k<15;k++){const id=gi*15+k,cx=k%3,cy=Math.floor(k/3);
-    D.position.set(b.x+b.fx+(cx-1)*GW,b.y+b.fy+(2-cy)*GH,b.z+b.fz+b.sz/2+.004);D.rotation.set(0,0,0);
+    D.position.set(b.x+b.fx+so[0]+(cx-1)*GW,b.y+b.fy+so[1]+(2-cy)*GH,b.z+b.fz+so[2]+b.sz/2+.004);D.rotation.set(0,0,0);
     if(bits[k]==='1')D.scale.set(GW*.88,GH*.88,.008);else D.scale.set(0,0,0);
     D.updateMatrix();glyphM.setMatrixAt(id,D.matrix);glyphM.setColorAt(id,col.setHex(g.c))}}
 glyphs.forEach((g,gi)=>setGlyph(gi));show.add(glyphM);
@@ -351,7 +351,8 @@ function mkSnow(n,z0,z1,size,op,sp,dr,o){o=o||{};const p=new Float32Array(n*3),p
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(cc,3));
   const pts=new THREE.Points(g,new THREE.PointsMaterial({map:o.sq?null:flakeT,vertexColors:true,size,transparent:true,opacity:op,depthWrite:false,blending:o.sq?ADD:THREE.NormalBlending}));pts.frustumCulled=false;scene.add(pts);
   return{pts,p,ph,sd,x0,n,sp,dr,sq:o.sq}}
-const snows=[mkSnow(12,-.18,-.07,.06,.5,.05,.025,{pal:[0xffffff,0xbff6ff]}),mkSnow(30,-.4,-.18,.032,.75,.06,.02,{pal:[0xffffff,0xbff6ff]}),mkSnow(32,-DEP+.04,-.4,.018,.8,.07,.015,{pal:[0xffffff]}),
+const storm=mkSnow(160,-DEP+.04,-.06,.03,0,.05,.03,{pal:[0xffffff,0xbff6ff,0xffffff,C.cyan,C.mag]});storm.pts.material.opacity=0;
+const snows=[storm,mkSnow(12,-.18,-.07,.06,.5,.05,.025,{pal:[0xffffff,0xbff6ff]}),mkSnow(30,-.4,-.18,.032,.75,.06,.02,{pal:[0xffffff,0xbff6ff]}),mkSnow(32,-DEP+.04,-.4,.018,.8,.07,.015,{pal:[0xffffff]}),
  mkSnow(18,-.5,-.08,.017,.95,.05,.01,{sq:1,rise:1,pal:[C.cyan,C.mag,C.yellow,C.white]})];
 
 /* mirror of the showpiece for the reflective floor: shares geometry, materials and instance buffers */
@@ -446,14 +447,22 @@ function onOrient(e){
   const t=performance.now()/1e3,g=1.3;
   target.x=fx.f(Math.max(-.9,Math.min(.9,vv.x*g)),t);target.y=fy.f(Math.max(-.7,Math.min(.7,vv.y*g)),t);
 }
-function disable(){removeEventListener('deviceorientation',onOrient);motionOn=false;fx.reset();fy.reset();
+/* shake detection: two sharp jolts within 0.7s count as a shake (tilting to look around never gets near this) */
+let shLast=null,shHits=[];
+function onMotion(e){const a=e.acceleration&&e.acceleration.x!==null?e.acceleration:null,g=e.accelerationIncludingGravity;let m=0;
+  if(a)m=Math.hypot(a.x||0,a.y||0,a.z||0);
+  else if(g&&g.x!==null){if(shLast)m=Math.hypot(g.x-shLast.x,g.y-shLast.y,g.z-shLast.z)*.6;shLast={x:g.x,y:g.y,z:g.z}}
+  const now=performance.now();if(m>13){shHits=shHits.filter(h=>now-h<700);if(!shHits.length||now-shHits[shHits.length-1]>90)shHits.push(now);
+    if(shHits.length>=2){shHits=[];shake(Math.min(1,m/30))}}}
+function disable(){removeEventListener('deviceorientation',onOrient);removeEventListener('devicemotion',onMotion);motionOn=false;fx.reset();fy.reset();
   btn.setAttribute('aria-pressed','false');btn.title=btn.ariaLabel='Use phone motion';ctr.style.display='none';status.textContent=''}
 async function enable(auto){
   try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
-    const r=await DeviceOrientationEvent.requestPermission();
+    const dm=typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'?DeviceMotionEvent.requestPermission().catch(()=>'denied'):null;
+    const r=await DeviceOrientationEvent.requestPermission();if(dm)await dm;
     if(r!=='granted'){status.textContent=auto?'':'Motion access was declined, so the pointer controls the view';return}}}
   catch(err){status.textContent=auto?'':'Could not ask for motion access, so the pointer controls the view';return}
-  gotEvent=false;haveRef=false;addEventListener('deviceorientation',onOrient);motionOn=true;
+  gotEvent=false;haveRef=false;addEventListener('deviceorientation',onOrient);addEventListener('devicemotion',onMotion);motionOn=true;
   btn.setAttribute('aria-pressed','true');btn.title=btn.ariaLabel='Motion on (tap to turn off)';ctr.style.display='flex';status.textContent='';
   setTimeout(()=>{if(motionOn&&!gotEvent){disable();status.textContent=auto?'':'No motion data here. Open this page directly in Safari on your iPhone'}},1800);
 }
@@ -471,9 +480,20 @@ ctr.addEventListener('click',()=>{haveRef=false;fx.reset();fy.reset()});
 const GL={hex:-99,hexDur:.7,lsh:[0,0,0],post:-99,postDur:.4,postAmp:0,nextHex:3.2,nextMicro:1.4,row:null,flicks:[]};
 const env=(t,s,d)=>{const p=(t-s)/d;if(p<0||p>1)return 0;const a=p<.2?p/.2:1-(p-.2)/.8;return a*a*(3-2*a)};
 let hexActive=false,lastSweep=-1,fragD=new THREE.Object3D();
+/* ---------- shake: the tree bursts apart in a snow storm, hangs, then rebuilds from the bottom up; HEX lands last ---------- */
+const SHK={start:-99,dur:3,on:false,amp:1,want:0};
+B.forEach(b=>{const h=Math.hypot(b.x,b.z)||1,nx=b.x/h,nz=b.z/h,o=R(.14,.38);
+  b.sd=[nx*o+R(-.05,.05),R(.02,.3)+(b.y-.45)*.25,nz*o*.6+R(.04,.2)];b.srx=R(-3,3);b.sry=R(-3,3);b.srz=R(-3,3);b.sdl=(b.r<0?0:b.r/N)*.16+R(0,.04);b.so=[0,0,0]});
+const hexBase=hexG.position.clone();
+function shake(amp){SHK.want=Math.max(SHK.want,amp||1)}
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();shake(1)}});
+addEventListener('dblclick',()=>shake(1));
+const eOut=x=>1-Math.pow(1-x,3),eIO=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,eBack=x=>{const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+let lastShake=-99;
 const loose=[];for(let k=0;k<20;k++){const i=Math.floor(R(0,NS));if(B[i]&&B[i].r>=0&&!B[i].gl)loose.push({i,start:-1,next:R(1,8),dur:1.5,dir:[0,0,0]})}
 
 /* ---------- animation ---------- */
+let stormV=0;
 const clock=new THREE.Clock(),ymin=()=>-.5+FL/IH;
 const sweepCol=new THREE.Color(C.white);
 function loop(){
@@ -482,6 +502,7 @@ function loop(){
   if(!pointerUsed&&!motionOn){target.x=Math.sin(t*.45)*W*.28;target.y=Math.sin(t*.31)*H*.14}
   const k=1-Math.exp(-dt*(motionOn?6:9));
   eye.x+=(target.x-eye.x)*k;eye.y+=(target.y-eye.y)*k;eye.z+=(BASE_Z-eye.z)*k;
+  {const j=Math.max(0,1-(t-lastShake)/.5);if(j>0&&t>=lastShake){eye.x+=R(-1,1)*.03*j;eye.y+=R(-1,1)*.02*j}}
 
   /* schedule glitches */
   if(t>GL.nextHex){GL.hex=t;GL.hexDur=R(.55,.95);GL.lsh=[0,1,2].map(()=>Math.random()<.6?(Math.random()<.5?-1:1)*(1+Math.floor(R(0,2))):0);
@@ -493,11 +514,24 @@ function loop(){
     else{GL.post=t;GL.postDur=.22;GL.postAmp=.3}
     GL.nextMicro=t+R(1.1,2.6)}
 
+  if(SHK.want&&!SHK.on&&!document.body.classList.contains('pre')){SHK.on=true;SHK.start=t;SHK.amp=.75+.25*SHK.want;lastShake=t;
+    GL.post=t;GL.postDur=.55;GL.postAmp=1;GL.hex=t;GL.hexDur=.5;GL.lsh=[1,-1,1];hexPx.forEach(p=>{p.dx=R(-1,1);p.dy=R(-1,1);p.dz=R(0,1);p.k=1});hexActive=true;ghostM.visible=ghostC.visible=true}
+  SHK.want=0;
   /* tree blocks: loose blocks detach and return, row shifts, colour flickers */
-  loose.forEach(l=>{
+  if(!SHK.on)loose.forEach(l=>{
     if(l.start<0){if(t>l.next){const b=B[l.i],o=b.front?1:0;l.start=t;l.dur=R(1.1,2.2);const m=U*R(1,2.4);l.dir=[R(-.8,.8)*m,R(-.4,1)*m,(o?R(.1,.25):R(-.3,.3))*m]}}
     else{const p=(t-l.start)/l.dur;if(p>=1){setB(l.i,0,0,0);l.start=-1;l.next=t+R(2,8)}else{const e=Math.sin(p*PI),kk=e*e*(3-2*e);setB(l.i,l.dir[0]*kk,l.dir[1]*kk,l.dir[2]*kk)}}});
   if(GL.row){const e=env(t,GL.row.start,GL.row.dur);rowBlocks[GL.row.r].forEach(i=>{if(!B[i].gl)setB(i,GL.row.dx*e,0,0)});if(t>GL.row.start+GL.row.dur){rowBlocks[GL.row.r].forEach(i=>setB(i,0,0,0));GL.row=null}}
+  if(SHK.on){const p=(t-SHK.start)/SHK.dur,A=SHK.amp;
+    if(p>=1){SHK.on=false;B.forEach((b,i)=>{b.so=[0,0,0];setB(i,0,0,0)});loose.forEach(l=>{l.start=-1;l.next=t+R(2,8)});glyphs.forEach((g,gi)=>setGlyph(gi));glyphM.instanceMatrix.needsUpdate=true;
+      hexG.position.copy(hexBase);hexG.rotation.set(0,0,0);glow.visible=halo.visible=true}
+    else{const out=eOut(Math.min(1,p/.11));glow.visible=halo.visible=p>.9;
+      B.forEach((b,i)=>{const back=eIO(clamp((p-.4-b.sdl)/.28,0,1)),k=out*(1-back)*A,dr=Math.sin(t*2+b.srx)*.012*k;
+        b.so[0]=b.sd[0]*k+dr;b.so[1]=b.sd[1]*k+Math.sin(t*1.6+b.sry)*.01*k;b.so[2]=b.sd[2]*k;setB(i,b.so[0],b.so[1],b.so[2],k*(1+.4*Math.sin(t+b.srz)))});
+      glyphs.forEach((g,gi)=>setGlyph(gi));glyphM.instanceMatrix.needsUpdate=true;
+      const hb=p<.78?0:eBack(clamp((p-.78)/.2,0,1)),hk=out*(1-hb)*A;
+      hexG.position.set(hexBase.x,hexBase.y+.22*hk,hexBase.z+.16*hk);hexG.rotation.set(-.5*hk,.9*hk*Math.sin(t*1.3),.25*hk*Math.sin(t*2))}}
+  {const st=t-lastShake,sv=st<0?0:Math.min(1,st/.12)*Math.pow(Math.max(0,1-st/4.5),1.6);stormV=sv;storm.pts.material.opacity=.95*sv}
   let gch=false;glyphs.forEach((g,gi)=>{if(t>g.next){g.ch=Math.floor(R(0,16));if(Math.random()<.5)g.c=glowCols[Math.floor(R(0,glowCols.length))];g.next=t+R(1.2,4.5);setGlyph(gi);gch=true}});
   if(gch){glyphM.instanceMatrix.needsUpdate=true;glyphM.instanceColor.needsUpdate=true}
   body.instanceMatrix.needsUpdate=true;glassM.instanceMatrix.needsUpdate=true;
@@ -548,8 +582,9 @@ function loop(){
 
   /* snow + pixels */
   const ym=ymin();
-  snows.forEach(s=>{for(let i=0;i<s.n;i++){let y=s.p[i*3+1]-s.sp*s.sd[i]*dt;if(y<ym){y=.5;s.x0[i]=R(-.5,.5)}if(y>.5){y=ym;s.x0[i]=R(-.5,.5)}
-    let x=s.x0[i]+Math.sin(t*.6*Math.abs(s.sd[i])+s.ph[i])*s.dr+Math.sin(t*1.7+s.ph[i]*3)*s.dr*.3;
+  const lift=stormV*stormV;
+  snows.forEach(s=>{const v=s===storm?3.2:1;for(let i=0;i<s.n;i++){let y=s.p[i*3+1]-s.sp*s.sd[i]*dt*(1+lift*v*4)+lift*Math.sin(t*3+s.ph[i]*5)*dt*.9*v;if(y<ym){y=.5;s.x0[i]=R(-.5,.5)}if(y>.5){y=ym;s.x0[i]=R(-.5,.5)}
+    let x=s.x0[i]+Math.sin(t*.6*Math.abs(s.sd[i])+s.ph[i])*s.dr+Math.sin(t*1.7+s.ph[i]*3)*s.dr*.3+lift*Math.sin(t*2.4+s.ph[i]*7+y*6)*.16*v;
     if(s.sq){x=Math.round(x*38)/38;y=Math.round(y*60)/60}
     s.p[i*3+1]=y;s.p[i*3]=x}
     s.pts.geometry.attributes.position.needsUpdate=true});
