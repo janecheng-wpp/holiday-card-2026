@@ -13,9 +13,14 @@
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Courier New",ui-monospace,monospace}
 canvas{display:block;width:100%;height:100%}
 #status:empty{display:none}
-.ui{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none}
-.chip{pointer-events:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:none;border:0;padding:0;font-size:13px;letter-spacing:.02em;text-shadow:0 1px 6px rgba(0,0,40,.8)}
+.ui{position:fixed;left:0;right:0;bottom:0;padding:12px 30px calc(30px + env(safe-area-inset-bottom,0px));display:flex;justify-content:flex-start;pointer-events:none}
+.chip{pointer-events:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-start;background:none;border:0;padding:0;font-size:13px;letter-spacing:.02em;text-shadow:0 1px 6px rgba(0,0,40,.8)}
 button{font:inherit;color:#fff;background:var(--accent);border:0;border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:700;box-shadow:0 0 18px rgba(255,62,200,.5)}
+button{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%}
+#cam{position:relative}
+#cam[aria-pressed="false"]::before,#cam[aria-pressed="false"]::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,62,200,.85);pointer-events:none;animation:pulse 2.2s ease-out infinite}
+#cam[aria-pressed="false"]::after{animation-delay:1.1s}
+@keyframes pulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.1);opacity:0}}
 button[aria-pressed="true"]{background:#14c9a8;color:#032}
 #ctr{display:none;background:rgba(6,16,90,.55);color:var(--ink);font-weight:400;box-shadow:none}
 
@@ -41,12 +46,12 @@ body.pre .ui{opacity:0}.ui{transition:opacity .8s ease .9s}
  <div class="pn pr"><svg></svg></div>
  <div class="hint">Tap to open</div>
 </div>
-<div class="ui"><div class="chip"><span id="status"></span><button id="cam" aria-pressed="false">Use phone motion</button><button id="ctr">Re-center</button></div></div>
+<div class="ui"><div class="chip"><span id="status"></span><button id="cam" aria-pressed="false" title="Use phone motion" aria-label="Use phone motion"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="5" width="8" height="14" rx="2"/><path d="M11 16.5h2"/><path d="M4.5 9.5c-1 1.6-1 3.4 0 5M19.5 9.5c1 1.6 1 3.4 0 5"/></svg></button><button id="ctr" title="Re-center" aria-label="Re-center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
 /* ---------- constants: the screen is the window rect W x H at z=0; everything lives behind it ---------- */
-const H=1,DEP=.55,FD=.04,FT=.022,FL=.06,PI=Math.PI;
+const H=1,DEP=.55,FD=.04,FT=.022,FL=.002,PI=Math.PI;
 let W=1.6,IW=1.45,IH=.85,FLOOR=-.37,sc=1;
 const BG=0x03082e,R=(a,b)=>a+Math.random()*(b-a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -94,11 +99,11 @@ const tFloor=tx(floorCanvas());tFloor.anisotropy=Math.min(8,renderer.capabilitie
 function radial(rgb,a0){const c=mk(64),x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba('+rgb+','+a0+')');g.addColorStop(1,'rgba('+rgb+',0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
 const flakeT=radial('255,255,255',1);
 const streakT=(()=>{const c=mk(128,8),x=c.getContext('2d'),g=x.createLinearGradient(0,0,128,0);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,1)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,8);return new THREE.CanvasTexture(c)})();
-function dataTex(c1,c2){const c=mk(2048,32),x=c.getContext('2d');x.font='bold 20px "Courier New",monospace';x.textBaseline='middle';
+function dataTex(c1,c2){const c=mk(2048,48),x=c.getContext('2d');x.font='bold 30px "Courier New",monospace';x.textBaseline='middle';
   const W=['const','let','if','for','while','return','await','async','fn','def','null','true','0','1','i++','=>','&&','||','==','!=','<=','{','}','(','[',']',');','/*','*/','//','<div>','</>','#include','import','from','x','y','n','id','ptr','buf','len','idx','tmp','->','::','%d','\\n','0b1011','NaN','sudo','git','rm','ls','cd','$','>>','<<','^','~','@','&mut','pub','impl','SELECT','*','JOIN','xor','mov','eax','jmp','push','pop','0xFF','ret'];
   const pick=()=>W[Math.floor(Math.random()*W.length)],sym='{}[]()<>=+-*/&|^%$#@!?;:.,_~';
   const tok=()=>{const k=Math.random();if(k<.5)return pick()+' '+pick();if(k<.7)return pick()+'('+(Math.random()<.5?pick():'')+');';if(k<.85)return pick()+' = '+pick()+';';let q='';for(let n=Math.floor(R(3,8));n--;)q+=Math.random()<.5?sym[Math.floor(Math.random()*sym.length)]:String.fromCharCode(97+Math.floor(Math.random()*26));return q};
-  for(let s=0;s<2000;){const t=tok();x.fillStyle=Math.random()<.22?c2:c1;x.fillText(t,s,17);s+=x.measureText(t).width+R(40,90)}
+  for(let s=0;s<2000;){const t=tok();x.fillStyle=Math.random()<.22?c2:c1;x.fillText(t,s,25);s+=x.measureText(t).width+R(40,90)}
   const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;return t}
 
 /* ---------- holographic (iridescent) material: view-angle rainbow with a bright rim ---------- */
@@ -117,11 +122,21 @@ const py=new THREE.PointLight(0xffd21f,.8,2.2);scene.add(py);
 
 /* ---------- the case: neon frame, glass, interior ---------- */
 const unit=boxG;
-const frameBase=[new THREE.Color(C.cyan),new THREE.Color(C.mag)],frameMat=frameBase.map(c=>bas(c.getHex()));
+const WHT=new THREE.Color(1,1,1),frameBase=[new THREE.Color(C.cyan),new THREE.Color(C.mag)],frameShader=new THREE.ShaderMaterial({uniforms:{time:{value:0},c1:{value:new THREE.Color(C.cyan)},c2:{value:new THREE.Color(C.mag)}},fog:false,
+  vertexShader:'attribute float cs;varying vec2 vN;varying float vC;void main(){vC=cs;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);vN=gl_Position.xy/gl_Position.w;}',
+  fragmentShader:'uniform float time;uniform vec3 c1,c2;varying vec2 vN;varying float vC;void main(){float a=atan(vN.y,vN.x);float f=.5+.5*cos(a-time*.5);vec3 c=mix(c1,c2,f);c=mix(c,vec3(1.),.3*(1.-abs(2.*f-1.)));'+
+  'float d=vC;vec3 hl=mix(c,vec3(1.),.3);'+
+  'float g=fract(sin(dot(floor(gl_FragCoord.xy*.5),vec2(12.9898,78.233)))*43758.5453);'+
+  'float lit=smoothstep(.22,0.,d);float dark=smoothstep(.62,1.,d);'+
+  'float sw=smoothstep(.16,0.,abs(fract(a*.3183+time*-.05)-.5)-.1);'+
+  'c=c*(.9+.14*(1.-d))*(1.-.38*dark)*(.97+.04*g);c=c*.82;c=mix(c,hl,lit*.8);c+=hl*sw*.1*(1.-d);'+
+  'gl_FragColor=vec4(c,1.);}'}),frameMat=[frameShader,frameShader];
 const frameSide=bas(0x050a30);
-const bars=[0,1,2,3].map(i=>{const m=new THREE.Mesh(new THREE.BufferGeometry(),[frameMat[i<2?0:1],frameSide]);scene.add(m);return m});
+const bars=[0,1,2,3].map(i=>{const m=new THREE.Mesh(new THREE.BufferGeometry(),[frameShader,frameSide]);scene.add(m);return m});
 function bar(m,w,h,x,y){m.geometry.dispose();const s=new THREE.Shape();s.moveTo(-w/2,-h/2);s.lineTo(w/2,-h/2);s.lineTo(w/2,h/2);s.lineTo(-w/2,h/2);s.closePath();
-  m.geometry=new THREE.ExtrudeGeometry(s,{depth:.008,bevelEnabled:false});m.position.set(x,y,-.008)}
+  const g=m.geometry=new THREE.ExtrudeGeometry(s,{depth:.008,bevelEnabled:false});m.position.set(x,y,-.008);
+  const ps=g.attributes.position,cs=new Float32Array(ps.count);for(let i=0;i<ps.count;i++){const px=ps.getX(i),py=ps.getY(i);let v=w>h?(py+h/2)/h:(px+w/2)/w;if(w>h?y<0:x<0)v=1-v;cs[i]=v}
+  g.setAttribute('cs',new THREE.BufferAttribute(cs,1))}
 const glassU={eye:{value:0}};
 const glass=new THREE.Mesh(boxG,new THREE.ShaderMaterial({uniforms:glassU,transparent:true,depthWrite:false,
  vertexShader:'varying vec3 vN,vV;varying vec2 vUv;void main(){vec4 m=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-m.xyz;vUv=uv;gl_Position=projectionMatrix*m;}',
@@ -139,7 +154,7 @@ wTop.material=bas(0xffffff,{map:tTop});wTop.material.color.setRGB(1.2,1.3,1.5);
 wL.rotation.y=PI/2;wR.rotation.y=-PI/2;wTop.rotation.x=PI/2;
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0xffffff,{map:tFloor,transparent:true,opacity:.9,depthWrite:false}));
 floor.rotation.x=-PI/2;scene.add(floor);
-const lip=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0x030a3a));lip.renderOrder=-1;scene.add(lip);
+const lip=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0x030a3a));lip.renderOrder=-1;lip.visible=false;scene.add(lip);
 const pool=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0x2fe6ff,{map:flakeT,transparent:true,opacity:.55,blending:ADD,depthWrite:false}));
 pool.rotation.x=-PI/2;scene.add(pool);
 /* soft contact shadows where walls, ceiling and floor meet, for depth */
@@ -323,12 +338,12 @@ for(let i=0;i<12;i++){const mid=i>=8&&i<10,fg=i>=10;LN.push({y:R(-.42,.44),z:fg?
 const lines=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),bas(0xffffff,{map:streakT,transparent:true,blending:ADD,depthWrite:false,side:THREE.DoubleSide}),LN.length);
 lines.frustumCulled=false;LN.forEach((l,i)=>lines.setColorAt(i,col.setHex(l.c)));lines.renderOrder=2;scene.add(lines);
 const strips=[[.78,.5,'#7ff4ff','#ff7ae8'],[.31,.8,'#ff7ae8','#7ff4ff'],[-.12,.6,'#7ff4ff','#ff7ae8'],[-.55,.85,'#ff7ae8','#7ff4ff'],[.58,.4,'#ff7ae8','#7ff4ff']].map(([yf,wf,c1,c2])=>[yf+R(-.07,.07),wf,-DEP+.004,0xffffff,c1,c2,.55]).map(([yf,wf,z,_c,c1,c2,op],i)=>{
-  const t=dataTex(c1,c2),m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0xffffff,{map:t,transparent:true,opacity:op,blending:ADD,depthWrite:false}));
+  const t=dataTex(c1,c2),m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0xffffff,{map:t,transparent:true,opacity:Math.min(1,op*1.5),blending:ADD,depthWrite:false}));
   m.userData={yf,wf,z,t,sp:(i%2?-1:1)*(.01+R(0,.014))};scene.add(m);return m});
 
 const sideStrips=[[-1,.7,'#7ff4ff','#ff7ae8',1],[-1,.15,'#ff7ae8','#7ff4ff',-1],[-1,-.5,'#7ff4ff','#ff7ae8',1],[1,.52,'#ff7ae8','#7ff4ff',-1],[1,-.05,'#7ff4ff','#ff7ae8',1],[1,-.72,'#ff7ae8','#7ff4ff',-1]].map(a=>{a[1]+=R(-.08,.08);a[5]=R(.55,.85);a[6]=R(.6,1);return a}).map(([sd,yf,c1,c2,dir,len,spd])=>{
-  const t=dataTex(c1,c2),m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0xffffff,{map:t,transparent:true,opacity:.8,blending:ADD,depthWrite:false}));
-  m.rotation.y=-sd*PI/2;m.scale.set(DEP*len,.026,1);m.renderOrder=3;m.position.z=-DEP/2;t.repeat.set(DEP*len/1.28,1);m.userData={sd,yf,t,sp:dir*.014*spd};scene.add(m);return m});
+  const t=dataTex(c1,c2),m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),bas(0xffffff,{map:t,transparent:true,opacity:1,blending:ADD,depthWrite:false}));
+  m.rotation.y=-sd*PI/2;m.scale.set(DEP*len,.039,1);m.renderOrder=3;m.position.z=-DEP/2;t.repeat.set(DEP*len/1.28,1);m.userData={sd,yf,t,sp:dir*.014*spd};scene.add(m);return m});
 
 /* snow and digital pixels: three depth bands plus square glowing pixels */
 function mkSnow(n,z0,z1,size,op,sp,dr,o){o=o||{};const p=new Float32Array(n*3),ph=new Float32Array(n),sd=new Float32Array(n),x0=new Float32Array(n),cc=new Float32Array(n*3),pal=o.pal||[0xffffff],cc_=new THREE.Color();
@@ -395,7 +410,7 @@ function resize(){
   placed.forEach(o=>{const p=o.userData.p,k=Math.max(sc,.55);o.position.set(p.fx*IW,0,p.z);o.userData.by=FLOOR+.03+p.yf*(IH-FL-.06);o.position.y=o.userData.by;
     if(o.userData.base)o.scale.set(o.userData.base[0]*k,o.userData.base[1]*k,o.userData.base[2]*k);else o.scale.setScalar(k*(p.s||1))});
   hang.forEach(g=>{const u=g.userData,gs=Math.max(sc,.55)*u.m,len=Math.max(.05,u.f*IH/gs-.05);g.position.set(u.fx*IW,IH/2,u.z);g.scale.setScalar(gs);u.l.scale.set(.0016,len,.0016);u.l.position.y=-len/2;u.k.position.y=-len-(u.hx?.03:.05)});
-  strips.forEach(m=>{const u=m.userData,w=IW*u.wf;m.scale.set(w,.02,1);m.position.set(0,u.yf*IH/2,u.z);u.t.repeat.set(w/1.28,1)});
+  strips.forEach(m=>{const u=m.userData,w=IW*u.wf;m.scale.set(w,.03,1);m.position.set(0,u.yf*IH/2,u.z);u.t.repeat.set(w/1.28,1)});
   sideStrips.forEach(m=>{m.position.x=m.userData.sd*(IW/2-.004);m.position.y=m.userData.yf*IH/2});
   snows.forEach(s=>s.pts.scale.set(IW,IH,1));
   pm.position.set(.32*IW,.1,-.1);py.position.set(-.34*IW,-.15,-.25);dl.position.set(-IW*.4,.8,1.2);
@@ -432,14 +447,14 @@ function onOrient(e){
   target.x=fx.f(Math.max(-.9,Math.min(.9,vv.x*g)),t);target.y=fy.f(Math.max(-.7,Math.min(.7,vv.y*g)),t);
 }
 function disable(){removeEventListener('deviceorientation',onOrient);motionOn=false;fx.reset();fy.reset();
-  btn.setAttribute('aria-pressed','false');btn.textContent='Use phone motion';ctr.style.display='none';status.textContent=''}
+  btn.setAttribute('aria-pressed','false');btn.title=btn.ariaLabel='Use phone motion';ctr.style.display='none';status.textContent=''}
 async function enable(auto){
   try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
     const r=await DeviceOrientationEvent.requestPermission();
     if(r!=='granted'){status.textContent=auto?'':'Motion access was declined, so the pointer controls the view';return}}}
   catch(err){status.textContent=auto?'':'Could not ask for motion access, so the pointer controls the view';return}
   gotEvent=false;haveRef=false;addEventListener('deviceorientation',onOrient);motionOn=true;
-  btn.setAttribute('aria-pressed','true');btn.textContent='Motion on';ctr.style.display='inline-block';status.textContent='';
+  btn.setAttribute('aria-pressed','true');btn.title=btn.ariaLabel='Motion on (tap to turn off)';ctr.style.display='flex';status.textContent='';
   setTimeout(()=>{if(motionOn&&!gotEvent){disable();status.textContent=auto?'':'No motion data here. Open this page directly in Safari on your iPhone'}},1800);
 }
 /* motion is the default on phones. iOS only grants it after a tap, so the first tap anywhere turns it on; other phones start straight away. Desktops keep the pointer. */
@@ -543,7 +558,7 @@ function loop(){
   pm.color.setHSL(.86+.04*Math.sin(t*.3),1,.58);pm.intensity=1.6+.25*Math.sin(t*1.7);py.intensity=.75+.2*Math.sin(t*2.3+1);
   tFloor.offset.y-=dt*.03;
   glassU.eye.value=eye.x*.3;
-  frameMat.forEach((fm,i)=>{fm.color.copy(frameBase[i]).multiplyScalar(.85+.15*Math.sin(t*2.1+i*2.4))});
+  frameShader.uniforms.time.value=t;
 
   /* keep the floor mirror in step with the showpiece */
   [mir].concat(wallMir).forEach(mm=>{for(let i=1;i<mm.a.length;i++){const o=mm.a[i],m=mm.b[i];m.position.copy(o.position);m.quaternion.copy(o.quaternion);m.scale.copy(o.scale);m.visible=o.visible&&!m.userData.skip}})
