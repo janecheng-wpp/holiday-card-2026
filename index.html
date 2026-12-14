@@ -228,9 +228,10 @@ float a=.14+rim*.45+edge*.36+glint*.2;if(!gl_FrontFacing)a*=.6;
 gl_FragColor=vec4(c,clamp(a,0.,.92));}`});
 const glassM=new THREE.InstancedMesh(boxG,glassMat,Math.max(1,glassIdx.length));glassM.count=glassIdx.length;glassM.frustumCulled=false;glassM.renderOrder=3;
 
-function setB(i,ox,oy,oz,rot){const b=B[i];D.position.set(b.x+b.fx+ox,b.y+b.fy+oy,b.z+b.fz+oz);if(rot)D.rotation.set(rot*b.srx,rot*b.sry,rot*b.srz);else D.rotation.set(0,0,0);
-  if(b.gi>=0){D.scale.set(b.sx*.97,b.sy*.97,b.sz*.97);D.updateMatrix();glassM.setMatrixAt(b.gi,D.matrix);D.scale.set(0,0,0)}
-  else D.scale.set(b.sx,b.sy,b.sz);
+function setB(i,ox,oy,oz,rot,sm){const b=B[i];sm=sm||1;D.position.set(b.x+b.fx+ox,b.y+b.fy+oy,b.z+b.fz+oz);if(rot)D.rotation.set(rot*b.srx,rot*b.sry,rot*b.srz);else D.rotation.set(0,0,0);
+  if(b.gi>=0&&b.tg){D.scale.set(0,0,0);D.updateMatrix();glassM.setMatrixAt(b.gi,D.matrix);D.scale.set(b.sx*sm,b.sy*sm,b.sz*sm)}
+  else if(b.gi>=0){D.scale.set(b.sx*.97,b.sy*.97,b.sz*.97);D.updateMatrix();glassM.setMatrixAt(b.gi,D.matrix);D.scale.set(0,0,0)}
+  else D.scale.set(b.sx*sm,b.sy*sm,b.sz*sm);
   D.updateMatrix();body.setMatrixAt(i,D.matrix)}
 B.forEach((b,i)=>{b.br=.62+.85*Math.pow(Math.random(),1.3);setB(i,0,0,0);body.setColorAt(i,col.setHex(b.col).multiplyScalar(b.br))});
 show.add(body,glassM);
@@ -481,7 +482,41 @@ const GL={hex:-99,hexDur:.7,lsh:[0,0,0],post:-99,postDur:.4,postAmp:0,nextHex:3.
 const env=(t,s,d)=>{const p=(t-s)/d;if(p<0||p>1)return 0;const a=p<.2?p/.2:1-(p-.2)/.8;return a*a*(3-2*a)};
 let hexActive=false,lastSweep=-1,fragD=new THREE.Object3D();
 /* ---------- shake: the tree bursts apart in a snow storm, hangs, then rebuilds from the bottom up; HEX lands last ---------- */
-const SHK={start:-99,dur:3,on:false,amp:1,want:0};
+const SHK={start:-99,dur:4.9,on:false,amp:1,want:0,colored:false,slot:null};
+/* messages the blocks spell out mid-shake: one per shake, in order, looping */
+const MSGS=[['HAPPY HOLIDAYS',[0xffffff,C.cyan]],['MAKING THINGS EVERY DAY!',[0xffffff,C.cyan,C.yellow,C.mag]],['2026 \u21922027',[0xffffff,C.cyan]],['STAY CURIOUS',[0xffffff,C.yellow]],['FROM HEX WITH \u2665',[0xffffff,C.cyan,C.mag]]];
+let msgI=0;
+const PF={A:'01110,10001,10001,11111,10001,10001,10001',C:'01111,10000,10000,10000,10000,10000,01111',D:'11110,10001,10001,10001,10001,10001,11110',E:'11111,10000,10000,11110,10000,10000,11111',
+ F:'11111,10000,10000,11110,10000,10000,10000',G:'01111,10000,10000,10111,10001,10001,01111',H:'10001,10001,10001,11111,10001,10001,10001',I:'111,010,010,010,010,010,111',J:'00111,00010,00010,00010,00010,10010,01100',
+ K:'10001,10010,10100,11000,10100,10010,10001',L:'10000,10000,10000,10000,10000,10000,11111',M:'10001,11011,10101,10101,10001,10001,10001',N:'10001,11001,10101,10011,10001,10001,10001',O:'01110,10001,10001,10001,10001,10001,01110',
+ P:'11110,10001,10001,11110,10000,10000,10000',R:'11110,10001,10001,11110,10100,10010,10001',S:'01111,10000,10000,01110,00001,00001,11110',T:'11111,00100,00100,00100,00100,00100,00100',U:'10001,10001,10001,10001,10001,10001,01110',
+ V:'10001,10001,10001,10001,10001,01010,00100',W:'10001,10001,10001,10101,10101,11011,10001',X:'10001,10001,01010,00100,01010,10001,10001',Y:'10001,10001,01010,00100,00100,00100,00100',
+ 0:'01110,10011,10101,10101,11001,10001,01110',2:'01110,10001,00001,00010,00100,01000,11111',3:'11110,00001,00001,01110,00001,00001,11110',6:'00110,01000,10000,11110,10001,10001,01110',7:'11111,00001,00010,00100,01000,01000,01000',
+ '!':'1,1,1,1,1,0,1',x:'00000,00000,10001,01010,00100,01010,10001','\u2192':'00000,00100,00010,11111,00010,00100,00000','\u2665':'01010,11111,11111,11111,01110,00100,00000'};
+function layoutMsg(text){const maxC=IW>1.1?14:9,lines=[];let cur='';
+  text.split(' ').forEach(w=>{if(cur&&(cur+' '+w).length>maxC){lines.push(cur);cur=w}else cur=cur?cur+' '+w:w});if(cur)lines.push(cur);
+  const px=[],widths=lines.map(l=>{let x=0;[...l].forEach((ch,ci)=>{if(ch===' '){x+=3;return}const g=PF[ch];if(!g)return;const rows=g.split(',');x+=rows[0].length+1});return x-1});
+  const w=Math.max(...widths),h=lines.length*7+(lines.length-1)*3;
+  lines.forEach((l,li)=>{let x=Math.round((w-widths[li])/2);[...l].forEach(ch=>{if(ch===' '){x+=3;return}const g=PF[ch];if(!g)return;const rows=g.split(',');
+    rows.forEach((r,ry)=>{for(let rx=0;rx<r.length;rx++)if(r[rx]==='1')px.push({x:x+rx,y:li*10+ry,li})});x+=rows[0].length+1})});
+  return{px,w,h}}
+const freeB=[],glassB=[];
+const msgBack=(()=>{const c=mk(128,128),x=c.getContext('2d'),im=x.createImageData(128,128),e=v=>{v=Math.min(v,1-v)/.22;v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)};
+  for(let j=0;j<128;j++)for(let i=0;i<128;i++){const k=(j*128+i)*4;im.data[k]=2;im.data[k+1]=5;im.data[k+2]=40;im.data[k+3]=255*e((i+.5)/128)*e((j+.5)/128)}
+  x.putImageData(im,0,0);const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:0,depthWrite:false,fog:false}));
+  m.renderOrder=4;m.visible=false;scene.add(m);return m})();
+function planMsg(){const [text,cols]=MSGS[msgI++%MSGS.length],L=layoutMsg(text),ts=show.scale.x,sp=show.position;
+  const ps=Math.min(IW*.86/L.w,.46/L.h,.034),cy=-.08,wz=-.07;
+  msgBack.scale.set(Math.min(IW*.98,L.w*ps+.16),L.h*ps+.14,1);msgBack.position.set(0,cy,wz-.03);
+  B.forEach(b=>{b.tg=null});
+  if(!freeB.length)B.forEach((b,i)=>{if(!b.gl&&b.r>=0)(b.gi<0?freeB:glassB).push(i)});
+  /* solid blocks first; glass blocks turn solid and join in when a long message needs more */
+  const sh=a=>a.slice().sort(()=>Math.random()-.5);
+  const pool=sh(freeB).concat(sh(glassB)).slice(0,L.px.length).sort((a,b)=>B[a].x-B[b].x);
+  const px=L.px.slice().sort((a,b)=>a.x-b.x).slice(0,pool.length);
+  px.forEach((q,k)=>{const b=B[pool[k]],wx=(q.x-(L.w-1)/2)*ps,wy=cy+((L.h-1)/2-q.y)*ps;
+    b.tg=[(wx-sp.x)/ts-(b.x+b.fx),(wy-sp.y)/ts-(b.y+b.fy),(wz-sp.z)/ts-(b.z+b.fz)];b.tsm=(ps*.98/ts)/((b.sx+b.sy+b.sz)/3);b.tc=cols[q.li%cols.length];b.tj=R(0,.3)});
+  const hy=Math.min(cy+L.h*ps/2+.11,.3);SHK.slot=new THREE.Vector3(hexBase.x,(hy-sp.y)/ts,(wz-sp.z)/ts);SHK.colored=false}
 B.forEach(b=>{const h=Math.hypot(b.x,b.z)||1,nx=b.x/h,nz=b.z/h,o=R(.14,.38);
   b.sd=[nx*o+R(-.05,.05),R(.02,.3)+(b.y-.45)*.25,nz*o*.6+R(.04,.2)];b.srx=R(-3,3);b.sry=R(-3,3);b.srz=R(-3,3);b.sdl=(b.r<0?0:b.r/N)*.16+R(0,.04);b.so=[0,0,0]});
 const hexBase=hexG.position.clone();
@@ -493,7 +528,7 @@ let lastShake=-99;
 const loose=[];for(let k=0;k<20;k++){const i=Math.floor(R(0,NS));if(B[i]&&B[i].r>=0&&!B[i].gl)loose.push({i,start:-1,next:R(1,8),dur:1.5,dir:[0,0,0]})}
 
 /* ---------- animation ---------- */
-let stormV=0;
+let stormV=0,msgHold=0;
 const clock=new THREE.Clock(),ymin=()=>-.5+FL/IH;
 const sweepCol=new THREE.Color(C.white);
 function loop(){
@@ -514,7 +549,7 @@ function loop(){
     else{GL.post=t;GL.postDur=.22;GL.postAmp=.3}
     GL.nextMicro=t+R(1.1,2.6)}
 
-  if(SHK.want&&!SHK.on&&!document.body.classList.contains('pre')){SHK.on=true;SHK.start=t;SHK.amp=.75+.25*SHK.want;lastShake=t;
+  if(SHK.want&&!SHK.on&&!document.body.classList.contains('pre')){SHK.on=true;SHK.start=t;SHK.amp=.75+.25*SHK.want;lastShake=t;planMsg();
     GL.post=t;GL.postDur=.55;GL.postAmp=1;GL.hex=t;GL.hexDur=.5;GL.lsh=[1,-1,1];hexPx.forEach(p=>{p.dx=R(-1,1);p.dy=R(-1,1);p.dz=R(0,1);p.k=1});hexActive=true;ghostM.visible=ghostC.visible=true}
   SHK.want=0;
   /* tree blocks: loose blocks detach and return, row shifts, colour flickers */
@@ -522,16 +557,23 @@ function loop(){
     if(l.start<0){if(t>l.next){const b=B[l.i],o=b.front?1:0;l.start=t;l.dur=R(1.1,2.2);const m=U*R(1,2.4);l.dir=[R(-.8,.8)*m,R(-.4,1)*m,(o?R(.1,.25):R(-.3,.3))*m]}}
     else{const p=(t-l.start)/l.dur;if(p>=1){setB(l.i,0,0,0);l.start=-1;l.next=t+R(2,8)}else{const e=Math.sin(p*PI),kk=e*e*(3-2*e);setB(l.i,l.dir[0]*kk,l.dir[1]*kk,l.dir[2]*kk)}}});
   if(GL.row){const e=env(t,GL.row.start,GL.row.dur);rowBlocks[GL.row.r].forEach(i=>{if(!B[i].gl)setB(i,GL.row.dx*e,0,0)});if(t>GL.row.start+GL.row.dur){rowBlocks[GL.row.r].forEach(i=>setB(i,0,0,0));GL.row=null}}
-  if(SHK.on){const p=(t-SHK.start)/SHK.dur,A=SHK.amp;
-    if(p>=1){SHK.on=false;B.forEach((b,i)=>{b.so=[0,0,0];setB(i,0,0,0)});loose.forEach(l=>{l.start=-1;l.next=t+R(2,8)});glyphs.forEach((g,gi)=>setGlyph(gi));glyphM.instanceMatrix.needsUpdate=true;
+  if(SHK.on){const tt=t-SHK.start,p=tt/SHK.dur,A=SHK.amp;
+    if(p>=1){SHK.on=false;msgHold=0;msgBack.visible=false;B.forEach((b,i)=>{b.so=[0,0,0];b.tg=null;setB(i,0,0,0)});loose.forEach(l=>{l.start=-1;l.next=t+R(2,8)});glyphs.forEach((g,gi)=>setGlyph(gi));glyphM.instanceMatrix.needsUpdate=true;
       hexG.position.copy(hexBase);hexG.rotation.set(0,0,0);glow.visible=halo.visible=true}
-    else{const out=eOut(Math.min(1,p/.11));glow.visible=halo.visible=p>.9;
-      B.forEach((b,i)=>{const back=eIO(clamp((p-.4-b.sdl)/.28,0,1)),k=out*(1-back)*A,dr=Math.sin(t*2+b.srx)*.012*k;
-        b.so[0]=b.sd[0]*k+dr;b.so[1]=b.sd[1]*k+Math.sin(t*1.6+b.sry)*.01*k;b.so[2]=b.sd[2]*k;setB(i,b.so[0],b.so[1],b.so[2],k*(1+.4*Math.sin(t+b.srz)))});
+    else{const out=eOut(Math.min(1,tt/.35)),fm=eIO(clamp((tt-.45)/.6,0,1));glow.visible=halo.visible=tt>4.4;
+      /* message colours on while the letters hold, tree colours back as they fly home */
+      const wantCol=tt>.4&&tt<3.25;if(wantCol!==SHK.colored){SHK.colored=wantCol;B.forEach((b,i)=>{if(b.tg)body.setColorAt(i,col.setHex(wantCol?b.tc:b.col).multiplyScalar(wantCol?1.6:b.br))});body.instanceColor.needsUpdate=true}
+      B.forEach((b,i)=>{const back=eIO(clamp((tt-3.2-b.sdl*2.5)/.85,0,1)),k=out*(1-back)*A,dr=Math.sin(t*2+b.srx)*.012*k,rot=k*(1+.4*Math.sin(t+b.srz));
+        let x=b.sd[0]*k+dr,y=b.sd[1]*k+Math.sin(t*1.6+b.sry)*.01*k,z=b.sd[2]*k;
+        if(b.tg){const f=eIO(clamp((tt-.4-b.tj)/.6,0,1)),fb=f*(1-back),w=Math.sin(t*3+b.tg[0]*40)*.0012*fb;
+          x+=(b.tg[0]-x)*fb;y+=(b.tg[1]+w-y)*fb;z+=(b.tg[2]-z)*fb;b.so[0]=x;b.so[1]=y;b.so[2]=z;setB(i,x,y,z,rot*(1-f),1+(b.tsm-1)*fb)}
+        else{x*=1+.6*fm*k;z-=.55*fm*k;b.so[0]=x;b.so[1]=y;b.so[2]=z;setB(i,x,y,z,rot,1-.25*fm*k)}});
       glyphs.forEach((g,gi)=>setGlyph(gi));glyphM.instanceMatrix.needsUpdate=true;
-      const hb=p<.78?0:eBack(clamp((p-.78)/.2,0,1)),hk=out*(1-hb)*A;
-      hexG.position.set(hexBase.x,hexBase.y+.22*hk,hexBase.z+.16*hk);hexG.rotation.set(-.5*hk,.9*hk*Math.sin(t*1.3),.25*hk*Math.sin(t*2))}}
-  {const st=t-lastShake,sv=st<0?0:Math.min(1,st/.12)*Math.pow(Math.max(0,1-st/4.5),1.6);stormV=sv;storm.pts.material.opacity=.95*sv}
+      msgHold=fm*(1-eIO(clamp((tt-3.05)/.45,0,1)));msgBack.visible=msgHold>.01;msgBack.material.opacity=.62*msgHold;
+      const hf=eIO(clamp((tt-.5)/.7,0,1)),hb=eBack(clamp((tt-4.2)/.6,0,1)),bx=0,by=.22*out*A,bz=.16*out*A,sl=SHK.slot,
+        ox=bx+((sl.x-hexBase.x)-bx)*hf,oy=by+((sl.y-hexBase.y)-by)*hf,oz=bz+((sl.z-hexBase.z)-bz)*hf,hk=(1-hb),rk=out*A*(1-hf)*hk;
+      hexG.position.set(hexBase.x+ox*hk,hexBase.y+oy*hk,hexBase.z+oz*hk);hexG.rotation.set(-.5*rk,.9*rk*Math.sin(t*1.3),.25*rk*Math.sin(t*2))}}
+  {const st=t-lastShake,sv=st<0?0:Math.min(1,st/.12)*Math.pow(Math.max(0,1-st/5.5),1.6);stormV=sv;storm.pts.material.opacity=.95*sv*(1-.65*msgHold)}
   let gch=false;glyphs.forEach((g,gi)=>{if(t>g.next){g.ch=Math.floor(R(0,16));if(Math.random()<.5)g.c=glowCols[Math.floor(R(0,glowCols.length))];g.next=t+R(1.2,4.5);setGlyph(gi);gch=true}});
   if(gch){glyphM.instanceMatrix.needsUpdate=true;glyphM.instanceColor.needsUpdate=true}
   body.instanceMatrix.needsUpdate=true;glassM.instanceMatrix.needsUpdate=true;
