@@ -485,7 +485,9 @@ let hexActive=false,lastSweep=-1,fragD=new THREE.Object3D();
 const SHK={start:-99,dur:4.9,on:false,amp:1,want:0,colored:false,slot:null};
 /* messages the blocks spell out mid-shake: one per shake, in order, looping */
 const MSGS=[['HAPPY HOLIDAYS',[0xffffff,C.cyan]],['MAKING THINGS EVERY DAY!',[0xffffff,C.cyan,C.yellow,C.mag]],['2026 \u21922027',[0xffffff,C.cyan]],['STAY CURIOUS',[0xffffff,C.yellow]],['FROM HEX WITH \u2665',[0xffffff,C.cyan,C.mag]]];
-let msgI=0;
+/* order: Happy Holidays, then From HEX with love, then the rest in a random order; then the cycle starts again */
+let msgQ=[];
+function nextMsg(){if(!msgQ.length){const first=[0,MSGS.length-1],rest=MSGS.map((m,i)=>i).filter(i=>!first.includes(i)).sort(()=>Math.random()-.5);msgQ=first.concat(rest)}return MSGS[msgQ.shift()]}
 const PF={A:'01110,10001,10001,11111,10001,10001,10001',C:'01111,10000,10000,10000,10000,10000,01111',D:'11110,10001,10001,10001,10001,10001,11110',E:'11111,10000,10000,11110,10000,10000,11111',
  F:'11111,10000,10000,11110,10000,10000,10000',G:'01111,10000,10000,10111,10001,10001,01111',H:'10001,10001,10001,11111,10001,10001,10001',I:'111,010,010,010,010,010,111',J:'00111,00010,00010,00010,00010,10010,01100',
  K:'10001,10010,10100,11000,10100,10010,10001',L:'10000,10000,10000,10000,10000,10000,11111',M:'10001,11011,10101,10101,10001,10001,10001',N:'10001,11001,10101,10011,10001,10001,10001',O:'01110,10001,10001,10001,10001,10001,01110',
@@ -505,7 +507,7 @@ const msgBack=(()=>{const c=mk(128,128),x=c.getContext('2d'),im=x.createImageDat
   for(let j=0;j<128;j++)for(let i=0;i<128;i++){const k=(j*128+i)*4;im.data[k]=2;im.data[k+1]=5;im.data[k+2]=40;im.data[k+3]=255*e((i+.5)/128)*e((j+.5)/128)}
   x.putImageData(im,0,0);const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:0,depthWrite:false,fog:false}));
   m.renderOrder=4;m.visible=false;scene.add(m);return m})();
-function planMsg(){const [text,cols]=MSGS[msgI++%MSGS.length],L=layoutMsg(text),ts=show.scale.x,sp=show.position;
+function planMsg(){const [text,cols]=nextMsg(),L=layoutMsg(text),ts=show.scale.x,sp=show.position;
   const ps=Math.min(IW*.86/L.w,.46/L.h,.034),cy=-.08,wz=-.07;
   msgBack.scale.set(Math.min(IW*.98,L.w*ps+.16),L.h*ps+.14,1);msgBack.position.set(0,cy,wz-.03);
   B.forEach(b=>{b.tg=null});
