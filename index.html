@@ -173,19 +173,26 @@ G.forEach((g,i)=>{D.position.set(g.x,g.y,g.z);D.rotation.set(0,0,0);D.scale.set(
   D.scale.set(g.sx*1.8+.012,g.sy*3+.01,g.sz*2+.01);D.updateMatrix();halo.setMatrixAt(i,D.matrix);glow.setColorAt(i,col.setHex(g.c))});
 halo.instanceColor=glow.instanceColor;show.add(glow,halo);
 
-/* HEX lettering built from glowing blocks */
-const FONT={H:['10001','10001','10001','11111','10001','10001','10001'],E:['11111','10000','10000','11110','10000','10000','11111'],X:['10001','10001','01010','00100','01010','10001','10001']};
-const hexPx=[],hexCols=[C.cyan,C.pink,C.yellow];
-'HEX'.split('').forEach((ch,li)=>FONT[ch].forEach((row,cy)=>{for(let cx=0;cx<5;cx++)if(row[cx]==='1')hexPx.push({li,cy,x:(li*6+cx-8)*HP,y:(3-cy)*HP,base:hexCols[li],w:Math.random()<.1,dx:0,dy:0,dz:0,k:0})}));
+/* HEX logo mark: black pixels with a coloured outline (H cyan, E magenta, pixel-x yellow) */
+const LOGO=['00000000101','10001011010','10010100101','11110111000','10010100000','10010111000'];
+const hexPx=[],hexCols=[C.cyan,C.mag,C.yellow];
+LOGO.forEach((row,cy)=>{for(let cx=0;cx<row.length;cx++)if(row[cx]==='1'){const li=cx<5?0:cx<8?1:2;hexPx.push({li,cy,x:(cx-5)*HP,y:(2.5-cy)*HP,base:hexCols[li],dx:0,dy:0,dz:0,k:0})}});
 const hexG=new THREE.Group();hexG.position.set(0,PANEL_Y,zf+HP*.55);show.add(hexG);
-const panel=new THREE.Mesh(boxG,bas(0x050a48));panel.scale.set(19*HP,9*HP,HP*.4);panel.position.z=-HP*.2;hexG.add(panel);
-[[0,4.5,19,.5,C.cyan],[0,-4.5,19,.5,C.mag],[-9.5,0,.5,9,C.cyan],[9.5,0,.5,9,C.mag]].forEach(([x,y,w,h,c])=>{const m=new THREE.Mesh(boxG,bas(c));m.scale.set(w*HP,h*HP,HP*.5);m.position.set(x*HP,y*HP,0);hexG.add(m)});
+/* backing panel + border: set SHOW_PANEL=true to bring the box back */
+const SHOW_PANEL=false;
+if(SHOW_PANEL){const panel=new THREE.Mesh(boxG,bas(0x050a48));panel.scale.set(14*HP,9*HP,HP*.4);panel.position.z=-HP*.2;hexG.add(panel);
+[[0,4.5,14,.5,C.cyan],[0,-4.5,14,.5,C.mag],[-7,0,.5,9,C.cyan],[7,0,.5,9,C.mag]].forEach(([x,y,w,h,c])=>{const m=new THREE.Mesh(boxG,bas(c));m.scale.set(w*HP,h*HP,HP*.5);m.position.set(x*HP,y*HP,0);hexG.add(m)})}
 const hexM=new THREE.InstancedMesh(boxG,bas(0xffffff),hexPx.length);
+const hexO=new THREE.InstancedMesh(boxG,bas(0xffffff),hexPx.length);
+const hexW=new THREE.InstancedMesh(boxG,bas(0xffffff),hexPx.length);
+const hexHalo=new THREE.InstancedMesh(boxG,bas(0xffffff,{transparent:true,opacity:.22,blending:ADD,depthWrite:false}),hexPx.length);
+/* per layer: [size, z, depth] in HP units. black face > coloured outline > white edge > glow */
+const HEX_LAYER=new Map([[hexM,[1.001,.2,.8]],[hexO,[1.5,.1,.6]],[hexW,[1.78,0,.4]],[hexHalo,[3,-.1,.2]]]);
 const ghostM=new THREE.InstancedMesh(boxG,bas(C.mag,{transparent:true,opacity:.6,blending:ADD,depthWrite:false}),hexPx.length);
 const ghostC=new THREE.InstancedMesh(boxG,bas(C.cyan,{transparent:true,opacity:.6,blending:ADD,depthWrite:false}),hexPx.length);
-[hexM,ghostM,ghostC].forEach(m=>{m.frustumCulled=false;hexG.add(m)});ghostM.visible=ghostC.visible=false;
-function setHex(mesh,i,ox,oy,oz,s){const p=hexPx[i];D.position.set(p.x+ox,p.y+oy,HP*.2+oz);D.rotation.set(0,0,0);D.scale.set(HP*.92*s,HP*.92*s,HP*.8*s);D.updateMatrix();mesh.setMatrixAt(i,D.matrix)}
-hexPx.forEach((p,i)=>{setHex(hexM,i,0,0,0,1);setHex(ghostM,i,0,0,0,1);setHex(ghostC,i,0,0,0,1);hexM.setColorAt(i,col.setHex(p.w?C.white:p.base))});
+[hexHalo,hexW,hexO,hexM,ghostM,ghostC].forEach(m=>{m.frustumCulled=false;hexG.add(m)});ghostM.visible=ghostC.visible=false;
+function setHex(mesh,i,ox,oy,oz,s){const p=hexPx[i],L=HEX_LAYER.get(mesh)||[.92,.2,.8];D.position.set(p.x+ox,p.y+oy,HP*L[1]+oz);D.rotation.set(0,0,0);D.scale.set(HP*L[0]*s,HP*L[0]*s,HP*L[2]*s);D.updateMatrix();mesh.setMatrixAt(i,D.matrix)}
+hexPx.forEach((p,i)=>{setHex(hexHalo,i,0,0,0,1);setHex(hexW,i,0,0,0,1);hexHalo.setColorAt(i,col.setHex(p.base));setHex(hexO,i,0,0,0,1);setHex(hexM,i,0,0,0,1);setHex(ghostM,i,0,0,0,1);setHex(ghostC,i,0,0,0,1);hexM.setColorAt(i,col.setHex(0x000000));hexO.setColorAt(i,col.setHex(p.base))});
 
 /* holographic star on top */
 const sh=new THREE.Shape();
@@ -386,13 +393,13 @@ function loop(){
     hexPx.forEach((p,i)=>{const ls=GL.lsh[p.li]*hp*he;let ox=ls,oy=0,oz=0,s=1;
       if(p.k){ox+=p.dx*he*3*hp;oy=p.dy*he*3*hp;oz=p.dz*he*1.5*hp}
       if(he>.35&&Math.random()<.16*he)s=.0001;
-      setHex(hexM,i,ox,oy,oz,s);setHex(ghostM,i,ox+1.8*hp*he,oy+.4*hp*he,oz,s);setHex(ghostC,i,ox-1.8*hp*he,oy-.4*hp*he,oz,s)});
-    hexM.instanceMatrix.needsUpdate=ghostM.instanceMatrix.needsUpdate=ghostC.instanceMatrix.needsUpdate=true;
-    if(t>GL.hex+GL.hexDur){hexActive=false;ghostM.visible=ghostC.visible=false;hexPx.forEach((p,i)=>{setHex(hexM,i,0,0,0,1)});hexM.instanceMatrix.needsUpdate=true}
+      setHex(hexHalo,i,ox,oy,oz,s);setHex(hexW,i,ox,oy,oz,s);setHex(hexO,i,ox,oy,oz,s);setHex(hexM,i,ox,oy,oz,s);setHex(ghostM,i,ox+1.8*hp*he,oy+.4*hp*he,oz,s);setHex(ghostC,i,ox-1.8*hp*he,oy-.4*hp*he,oz,s)});
+    hexHalo.instanceMatrix.needsUpdate=hexW.instanceMatrix.needsUpdate=hexO.instanceMatrix.needsUpdate=hexM.instanceMatrix.needsUpdate=ghostM.instanceMatrix.needsUpdate=ghostC.instanceMatrix.needsUpdate=true;
+    if(t>GL.hex+GL.hexDur){hexActive=false;ghostM.visible=ghostC.visible=false;hexPx.forEach((p,i)=>{setHex(hexHalo,i,0,0,0,1);setHex(hexW,i,0,0,0,1);setHex(hexO,i,0,0,0,1);setHex(hexM,i,0,0,0,1)});hexHalo.instanceMatrix.needsUpdate=hexW.instanceMatrix.needsUpdate=hexO.instanceMatrix.needsUpdate=hexM.instanceMatrix.needsUpdate=true}
   }
   const cyc=t%3.7,sw=cyc>3.0?Math.floor((cyc-3.0)/.08):-1;
-  if(sw!==lastSweep){lastSweep=sw;hexPx.forEach((p,i)=>hexM.setColorAt(i,col.setHex(p.cy===sw||p.w?C.white:p.base)));hexM.instanceColor.needsUpdate=true}
-  hexM.material.color.setScalar(.9+.1*Math.sin(t*3));
+  if(sw!==lastSweep){lastSweep=sw;hexPx.forEach((p,i)=>{hexM.setColorAt(i,col.setHex(p.cy===sw?p.base:0x000000));hexO.setColorAt(i,col.setHex(p.cy===sw?C.white:p.base))});hexM.instanceColor.needsUpdate=hexO.instanceColor.needsUpdate=true}
+  hexO.material.color.setScalar(.9+.1*Math.sin(t*3));hexHalo.material.opacity=.18+.08*Math.sin(t*2.2);
 
   /* rings, star, fragments */
   rings.forEach((r,i)=>{r.spin.rotation.y=t*r.sp*(i%2?-1:1)});
