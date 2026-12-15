@@ -42,7 +42,15 @@ body.pre .ui{opacity:0}.ui{transition:opacity .8s ease .9s}
 #shk.on{opacity:1;transform:translate(-50%,0)}
 #shk svg{width:18px;height:18px;flex:none;animation:shkw 1.1s ease-in-out infinite;transform-origin:50% 60%}
 @keyframes shkw{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(-14deg)}20%{transform:rotate(12deg)}30%{transform:rotate(-10deg)}40%{transform:rotate(8deg)}50%{transform:rotate(-4deg)}}
+/* reduced motion (html.rm is set from the system setting, or ?rm=1 to test): no pulsing, the gate fades instead of swinging */
+.rm #shk svg,.rm #intro .hint{animation:none}
+.rm #cam::before,.rm #cam::after{display:none}
+.rm #intro .pn{transition:opacity .8s ease}
+.rm #intro.open .pl,.rm #intro.open .pr{transform:none}
+.rm body.pre canvas{transform:none}
+.rm body.go canvas{transition:filter 1.2s ease}
 </style>
+<script>(function(){var q=matchMedia('(prefers-reduced-motion: reduce)'),f=/[?&]rm=1/.test(location.search),s=function(){document.documentElement.classList.toggle('rm',f||q.matches)};s();if(q.addEventListener)q.addEventListener('change',s)})()</script>
 </head>
 <body class="pre">
 <div id="intro" aria-hidden="true">
@@ -62,6 +70,7 @@ const BG=0x03082e,R=(a,b)=>a+Math.random()*(b-a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const sm=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const renderer=new THREE.WebGLRenderer({antialias:false});
+const isRM=()=>document.documentElement.classList.contains('rm');
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));
 document.body.insertBefore(renderer.domElement,document.querySelector('.ui'));
 const scene=new THREE.Scene(); scene.background=new THREE.Color(BG);
@@ -371,10 +380,10 @@ const wallMir=[0,1,2].map(()=>{const m=mirrorOf(show);m.b.forEach(o=>{const mt=o
 /* ---------- layout / resize ---------- */
 const rt=new THREE.WebGLRenderTarget(4,4,{samples:renderer.capabilities.isWebGL2?4:0});
 const post=new THREE.Scene(),postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-const postU={tDiffuse:{value:rt.texture},time:{value:0},glitch:{value:0},res:{value:new THREE.Vector2(1,1)},inner:{value:new THREE.Vector2(.5,.5)}};
+const postU={tDiffuse:{value:rt.texture},time:{value:0},glitch:{value:0},lite:{value:0},res:{value:new THREE.Vector2(1,1)},inner:{value:new THREE.Vector2(.5,.5)}};
 post.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:postU,depthTest:false,depthWrite:false,
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
- fragmentShader:'uniform sampler2D tDiffuse;uniform float time,glitch;uniform vec2 res,inner;varying vec2 vUv;'+
+ fragmentShader:'uniform sampler2D tDiffuse;uniform float time,glitch,lite;uniform vec2 res,inner;varying vec2 vUv;'+
  'float h(float n){return fract(sin(n*127.1)*43758.5453);}'+
  'float inM(vec2 u){vec2 q=abs(u-.5);return 1.-smoothstep(0.,.003,max(q.x-inner.x,q.y-inner.y));}'+
  'void main(){vec2 uv=vUv,d=abs(vUv-.5);float m=1.-smoothstep(0.,.003,max(d.x-inner.x,d.y-inner.y));'+
@@ -382,7 +391,7 @@ post.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({u
 'uv.x+=(h(band*1.7+3.)-.5)*.07*on*m;'+
   'vec2 cd=vUv-.5;float ca=(.0012+.011*glitch)*m;vec2 off=vec2(ca,0.);'+
  'vec3 c=vec3(texture2D(tDiffuse,uv+off).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-off).b);'+
- 'vec3 b=vec3(0.),b2=vec3(0.);float r1=6./res.y,r2=18./res.y;for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d2=vec2(cos(a),sin(a))*vec2(res.y/res.x,1.);vec2 u1=vUv+d2*r1,u2=vUv+d2*r2;b+=max(texture2D(tDiffuse,u1).rgb-.68,0.)*mix(1.,inM(u1),m);b2+=max(texture2D(tDiffuse,u2).rgb-.68,0.)*mix(1.,inM(u2),m);}'+
+ 'vec3 b=vec3(0.),b2=vec3(0.);float r1=6./res.y,r2=18./res.y;if(lite<.5)for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d2=vec2(cos(a),sin(a))*vec2(res.y/res.x,1.);vec2 u1=vUv+d2*r1,u2=vUv+d2*r2;b+=max(texture2D(tDiffuse,u1).rgb-.68,0.)*mix(1.,inM(u1),m);b2+=max(texture2D(tDiffuse,u2).rgb-.68,0.)*mix(1.,inM(u2),m);}'+
  'c+=b*.2+b2*.16;float sl=.5+.5*sin(gl_FragCoord.y*2.0944);c*=1.-.05*sl*m;'+
  'float fl=step(.992,h(floor(vUv.y*140.)+floor(time*22.)))*step(.35,glitch);c+=vec3(.9,.25,.85)*fl*.28*m;'+
  'gl_FragColor=vec4(c,1.);}'})));
@@ -423,6 +432,18 @@ function resize(){
   pm.position.set(.32*IW,.1,-.1);py.position.set(-.34*IW,-.15,-.25);dl.position.set(-IW*.4,.8,1.2);
 }
 addEventListener('resize',resize);resize();
+/* ---------- quality: if frames run slow (older phones), step down one level at a time and keep a step only if it helped.
+   1: lower resolution, no wall reflections   2: lower again, no bloom   3: lowest resolution.   ?q=0..3 fixes the level ---------- */
+const DPR=devicePixelRatio||1,QP=/[?&]q=(\d)/.exec(location.search);
+const Q={lvl:QP?Math.min(3,+QP[1]):((navigator.deviceMemory||8)<=2?1:0),fixed:!!QP,acc:0,n:0,t0:0,last:0,trial:0};
+function applyQ(){renderer.setPixelRatio(Math.min(DPR,[1.75,1.3,1,.85][Q.lvl]));wallMir.forEach(m=>{m.c.visible=Q.lvl<1});postU.lite.value=Q.lvl>=2?1:0;resize()}
+function watchQ(){const now=performance.now(),d=now-Q.last;Q.last=now;
+  if(Q.fixed||document.hidden||!document.body.classList.contains('go'))return;
+  if(!Q.t0){Q.t0=now+2500;return}if(now<Q.t0||d>250)return;
+  Q.acc+=d;Q.n++;if(Q.acc<2500)return;const fps=1000*Q.n/Q.acc;Q.acc=Q.n=0;
+  if(Q.trial){if(fps<Q.trial*1.08){Q.lvl--;applyQ();Q.fixed=true;return}Q.trial=0}   /* no real gain (e.g. a 30fps battery-saver cap): undo and stop */
+  if(fps<42&&Q.lvl<3){Q.trial=fps;Q.lvl++;applyQ();Q.t0=now+1200}}
+window.__hexQ=Q;applyQ();
 /* ---------- head-coupled (off-axis) projection ---------- */
 const BASE_Z=1.3,eye={x:0,y:0,z:BASE_Z},target={x:0,y:0,z:BASE_Z};
 function applyEye(){const n=.05,f=30,k=n/eye.z;
@@ -551,7 +572,7 @@ const hotTex=(()=>{const c=mk(64,256),x=c.getContext('2d'),g=x.createLinearGradi
 const WALLS=[wBack,wL,wR,wTop].map(w=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:hotTex,transparent:true,opacity:0,blending:ADD,depthWrite:false,fog:false}));
   m.position.z=.003;m.renderOrder=6;m.visible=false;w.add(m);return m});
 function tintWalls(tt,t){const rise=eOut(clamp(tt/.2,0,1)),fall=1-eIO(clamp((tt-3.1)/1.3,0,1)),k=rise*fall,fl=Math.max(0,1-tt/.3)*.4;
-  hotTex.offset.y=-t*.9;WALLS.forEach(m=>{m.visible=k>.01;m.material.opacity=Math.min(1,k*.5+fl*.6)})}
+  hotTex.offset.y=-t*.9;WALLS.forEach(m=>{m.visible=k>.01;m.material.opacity=Math.min(1,k*.5+fl*.6)*(isRM()?.4:1)})}
 function untintWalls(){WALLS.forEach(m=>{m.visible=false;m.material.opacity=0})}
 const loose=[];for(let k=0;k<20;k++){const i=Math.floor(R(0,NS));if(B[i]&&B[i].r>=0&&!B[i].gl)loose.push({i,start:-1,next:R(1,8),dur:1.5,dir:[0,0,0]})}
 
@@ -560,12 +581,12 @@ let stormV=0,msgHold=0;const cA=new THREE.Color(),cB=new THREE.Color();
 const clock=new THREE.Clock(),ymin=()=>-.5+FL/IH;
 const sweepCol=new THREE.Color(C.white);
 function loop(){
-  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  watchQ();const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
   timeU.value=t;postU.time.value=t;
-  if(!pointerUsed&&!motionOn){target.x=Math.sin(t*.45)*W*.28;target.y=Math.sin(t*.31)*H*.14}
+  if(!pointerUsed&&!motionOn){const sa=isRM()?.35:1;target.x=Math.sin(t*.45)*W*.28*sa;target.y=Math.sin(t*.31)*H*.14*sa}
   const k=1-Math.exp(-dt*(motionOn?6:9));
   eye.x+=(target.x-eye.x)*k;eye.y+=(target.y-eye.y)*k;eye.z+=(BASE_Z-eye.z)*k;
-  {const j=Math.max(0,1-(t-lastShake)/.5);if(j>0&&t>=lastShake){eye.x+=R(-1,1)*.07*j;eye.y+=R(-1,1)*.05*j}}
+  {const j=isRM()?0:Math.max(0,1-(t-lastShake)/.5);if(j>0&&t>=lastShake){eye.x+=R(-1,1)*.07*j;eye.y+=R(-1,1)*.05*j}}
 
   /* schedule glitches */
   if(t>GL.nextHex){GL.hex=t;GL.hexDur=R(.55,.95);GL.lsh=[0,1,2].map(()=>Math.random()<.6?(Math.random()<.5?-1:1)*(1+Math.floor(R(0,2))):0);
@@ -577,7 +598,7 @@ function loop(){
     else{GL.post=t;GL.postDur=.22;GL.postAmp=.3}
     GL.nextMicro=t+R(1.1,2.6)}
 
-  if(SHK.want&&!SHK.on&&!document.body.classList.contains('pre')){SHK.on=true;hOn=true;haloB.visible=true;SHK.on=true;SHK.start=t;SHK.clk=0;SHK.amp=.75+.25*SHK.want;lastShake=t;planMsg();
+  if(SHK.want&&!SHK.on&&!document.body.classList.contains('pre')){SHK.on=true;hOn=true;haloB.visible=true;SHK.on=true;SHK.start=t;SHK.clk=0;SHK.amp=(.75+.25*SHK.want)*(isRM()?.4:1);lastShake=t;planMsg();
     GL.post=t;GL.postDur=.4;GL.postAmp=.45;GL.hex=t;GL.hexDur=.5;GL.lsh=[1,-1,1];hexPx.forEach(p=>{p.dx=R(-1,1);p.dy=R(-1,1);p.dz=R(0,1);p.k=1});hexActive=true;ghostM.visible=ghostC.visible=true}
   SHK.want=0;
   /* tree blocks: loose blocks detach and return, row shifts, colour flickers */
@@ -601,7 +622,7 @@ function loop(){
       const hf=eIO(clamp((tt-1.25)/.7,0,1)),hero=eOut(clamp(tt/.3,0,1))*(1-eIO(clamp((tt-1.25)/.6,0,1))),hb=eIO(clamp((tt-3.15)/.9,0,1)),sl=SHK.slot,ct=SHK.ctr,bx=0,by=(ct.y-hexBase.y)*out,bz=(ct.z-hexBase.z)*out,
         ox=bx+((sl.x-hexBase.x)-bx)*hf,oy=by+((sl.y-hexBase.y)-by)*hf,oz=bz+((sl.z-hexBase.z)-bz)*hf,hk=(1-hb),rk=out*A*(1-hf)*hk;
       hexG.position.set(hexBase.x+ox*hk,hexBase.y+oy*hk,hexBase.z+oz*hk);hexG.rotation.set(-.2*rk,.55*rk*Math.sin(t*1.1),.1*rk*Math.sin(t*1.6));hexG.scale.setScalar(HEX_SCALE*(1+1.6*out*(1-hf)*hk));hexFront(tt<2.7);msgBack.visible=Math.max(msgHold,.85*hero)>.01;msgBack.material.opacity=Math.max(.6*msgHold,.5*hero)}}
-  {const st=t-lastShake,sv=st<0?0:Math.min(1,st/.12)*Math.pow(Math.max(0,1-st/5.5),1.6);stormV=sv;storm.pts.material.opacity=.5*sv*(1-.65*msgHold)}
+  {const st=t-lastShake,sv=st<0?0:Math.min(1,st/.12)*Math.pow(Math.max(0,1-st/5.5),1.6);stormV=sv;storm.pts.material.opacity=.5*sv*(1-.65*msgHold)*(isRM()?.5:1)}
   {glyphM.visible=msgHold<.04;const c=Math.max(.001,1-msgHold);placed.forEach(o=>{if(o.userData.s0)o.scale.copy(o.userData.s0).multiplyScalar(c)});hang.forEach(g=>{if(g.userData.s0)g.scale.setScalar(g.userData.s0*c)});
    rings.forEach(r=>r.g.scale.setScalar(c));lines.material.opacity=1-.92*msgHold;
    snows.forEach(sn=>{if(sn!==storm){if(sn.o0===undefined)sn.o0=sn.pts.material.opacity;sn.pts.material.opacity=sn.o0*(1-.85*msgHold)}})}
@@ -616,7 +637,7 @@ function loop(){
   glow.instanceColor.needsUpdate=true;
 
   /* HEX lettering */
-  const he=env(t,GL.hex,GL.hexDur);
+  const he=env(t,GL.hex,GL.hexDur)*(isRM()?.35:1);
   if(hexActive){
     const hp=HP;
     hexPx.forEach((p,i)=>{const ls=GL.lsh[p.li]*hp*he;let ox=ls,oy=0,oz=0,s=1;
@@ -655,7 +676,7 @@ function loop(){
 
   /* snow + pixels */
   const ym=ymin();
-  const lift=stormV*stormV;
+  const lift=stormV*stormV*(isRM()?.3:1);
   snows.forEach(s=>{const v=s===storm?3.2:1;for(let i=0;i<s.n;i++){let y=s.p[i*3+1]-s.sp*s.sd[i]*dt*(1+lift*v*4)+lift*Math.sin(t*3+s.ph[i]*5)*dt*.9*v;if(y<ym){y=.5;s.x0[i]=R(-.5,.5)}if(y>.5){y=ym;s.x0[i]=R(-.5,.5)}
     let x=s.x0[i]+Math.sin(t*.6*Math.abs(s.sd[i])+s.ph[i])*s.dr+Math.sin(t*1.7+s.ph[i]*3)*s.dr*.3+lift*Math.sin(t*2.4+s.ph[i]*7+y*6)*.16*v;
     if(s.sq){x=Math.round(x*38)/38;y=Math.round(y*60)/60}
@@ -672,7 +693,7 @@ function loop(){
   [mir].concat(wallMir).forEach(mm=>{for(let i=1;i<mm.a.length;i++){const o=mm.a[i],m=mm.b[i];m.position.copy(o.position);m.quaternion.copy(o.quaternion);m.scale.copy(o.scale);m.visible=o.visible&&!m.userData.skip&&!(hexFr&&o===hexG)}})
 
   /* render the scene, then the glitch / bloom / scanline pass */
-  postU.glitch.value=env(t,GL.post,GL.postDur)*GL.postAmp;
+  postU.glitch.value=env(t,GL.post,GL.postDur)*GL.postAmp*(isRM()?.25:1);
   applyEye();
   renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(post,postCam);
   requestAnimationFrame(loop)}
