@@ -110,7 +110,11 @@ function floorCanvas(){const c=mk(512),x=c.getContext('2d'),g=x.createLinearGrad
   x.strokeStyle='rgba(255,43,214,.8)';x.lineWidth=3;x.beginPath();for(let i=0;i<=512;i+=128){x.moveTo(i,0);x.lineTo(i,512);x.moveTo(0,i);x.lineTo(512,i)}x.stroke();
   x.fillStyle='rgba(0,0,80,.14)';for(let y=0;y<512;y+=4)x.fillRect(0,y,512,1);return c}
 const tFloor=tx(floorCanvas());tFloor.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-function radial(rgb,a0){const c=mk(64),x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba('+rgb+','+a0+')');g.addColorStop(1,'rgba('+rgb+',0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
+/* soft round dot. Built pixel by pixel so the colour stays white right out to the transparent edge:
+   a canvas gradient loses its colour where it is fully transparent, and iPhone Safari then draws small flakes as dark specks */
+function radial(rgb,a0){const n=64,d=new Uint8Array(n*n*4),c=rgb.split(',').map(Number);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const r=Math.hypot(i+.5-n/2,j+.5-n/2)/(n/2),k=(j*n+i)*4;d[k]=c[0];d[k+1]=c[1];d[k+2]=c[2];d[k+3]=Math.round(255*a0*Math.max(0,1-r))}
+  const t=new THREE.DataTexture(d,n,n,THREE.RGBAFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
 const flakeT=radial('255,255,255',1);
 const streakT=(()=>{const c=mk(128,8),x=c.getContext('2d'),g=x.createLinearGradient(0,0,128,0);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,1)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,8);return new THREE.CanvasTexture(c)})();
 function dataTex(c1,c2){const c=mk(2048,48),x=c.getContext('2d');x.font='bold 30px "Courier New",monospace';x.textBaseline='middle';
