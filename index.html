@@ -124,7 +124,7 @@ const timeU={value:0};
 function iri(alpha,seed){return new THREE.ShaderMaterial({uniforms:{time:timeU,a:{value:alpha},seed:{value:seed||0}},transparent:alpha<.99,depthWrite:alpha>.99,side:THREE.DoubleSide,
  vertexShader:'varying vec3 vN,vV;void main(){vec4 m=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-m.xyz;gl_Position=projectionMatrix*m;}',
  fragmentShader:'uniform float time,a,seed;varying vec3 vN,vV;void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float f=abs(dot(n,normalize(vV)));'+
- 'float h=f*1.7+seed+time*.1+n.y*.35+n.x*.2;vec3 c=.58+.42*cos(6.2832*(h+vec3(0.,.33,.67)));float rim=pow(1.-f,2.2);c=mix(c,vec3(1.),rim*.5+pow(f,14.)*.3);'+
+ 'float h=f*1.7+seed+time*.1+n.y*.35+n.x*.2;vec3 c=.58+.42*cos(6.2832*(h+vec3(0.,.33,.67)));float rim=pow(max(1.-f,0.),2.2);c=mix(c,vec3(1.),rim*.5+pow(f,14.)*.3);'+
  'gl_FragColor=vec4(c,a>.99?1.:a*(.5+.5*rim+.15));}'})}
 
 /* ---------- lighting: strong cyan/blue ambient, magenta + yellow accents ---------- */
@@ -156,7 +156,7 @@ const glass=new THREE.Mesh(boxG,new THREE.ShaderMaterial({uniforms:glassU,transp
  fragmentShader:'uniform float eye;varying vec3 vN,vV;varying vec2 vUv;'+
  'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+
  'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}'+
- 'void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),3.);vec2 e=min(vUv,1.-vUv);float edge=1.-smoothstep(0.,.05,min(e.x,e.y));'+
+ 'void main(){float f=pow(max(1.-abs(dot(normalize(vN),normalize(vV))),0.),3.);vec2 e=min(vUv,1.-vUv);float edge=1.-smoothstep(0.,.05,min(e.x,e.y));'+
  'float sm=smoothstep(.6,.95,n(vUv*vec2(5.,3.))*.6+n(vUv*18.)*.4)*.04;float dust=step(.9985,h(floor(vUv*vec2(420.,260.))))*.1;'+
  'float st=smoothstep(.07,0.,abs(vUv.x+vUv.y*.6-.55-eye))*.05;'+
  'gl_FragColor=vec4(vec3(.55,.95,1.)*(.35+f)+vec3(st*3.+dust),f*.3+edge*.18+sm+dust+st);}'}));
@@ -232,7 +232,7 @@ p=instanceMatrix*p;nn=mat3(instanceMatrix)*nn;vS=fract(instanceMatrix[3].x*13.1+
 #endif
 vec4 m=modelViewMatrix*p;vN=normalize(normalMatrix*nn);vV=-m.xyz;vUv=uv;gl_Position=projectionMatrix*m;}`,
  fragmentShader:`uniform float time;varying vec3 vN,vV;varying vec2 vUv;varying float vS;
-void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float f=abs(dot(n,normalize(vV)));float rim=pow(1.-f,2.);
+void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float f=abs(dot(n,normalize(vV)));float rim=pow(max(1.-f,0.),2.);
 float h=f*1.5+vS+time*.12+(vUv.x+vUv.y)*.25+n.y*.3;vec3 iri=.55+.45*cos(6.2832*(h+vec3(0.,.33,.67)));
 vec2 e=min(vUv,1.-vUv);float edge=1.-smoothstep(.04,.12,min(e.x,e.y));
 float g=fract(vUv.x*.6+vUv.y*.6-time*.22+vS*3.);float glint=smoothstep(.1,0.,abs(g-.5))*step(.5,fract(vS*7.));
