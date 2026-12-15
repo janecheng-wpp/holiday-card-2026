@@ -31,8 +31,8 @@ button[aria-pressed="true"]{background:#14c9a8;color:#032}
 #intro .tx{position:absolute;left:clamp(18px,4vw,56px);top:clamp(22px,5vh,64px);color:#fff;font:300 clamp(11px,1.5vw,19px)/1.25 "Avenir Next","Helvetica Neue",Futura,"Trebuchet MS",sans-serif;letter-spacing:.22em;text-transform:uppercase;text-shadow:0 0 6px rgba(255,255,255,.35);pointer-events:none}
 #intro .lg{position:static;width:clamp(96px,13vw,176px);height:auto;filter:drop-shadow(0 0 6px rgba(255,255,255,.35));display:block;margin:0 0 22px;overflow:visible}
 #intro .sp{position:absolute;left:auto;top:auto;right:clamp(24px,7vw,110px);bottom:clamp(24px,9vh,100px);width:34px;height:34px;pointer-events:none}
-#intro .hint{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom,0px));text-align:center;color:rgba(255,255,255,.85);font:300 12px "Avenir Next","Helvetica Neue",Futura,sans-serif;letter-spacing:.3em;text-transform:uppercase;transition:opacity .4s;animation:hp 2.2s ease-in-out infinite;pointer-events:none}
-@keyframes hp{50%{opacity:.35}}
+#intro .hint{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font:700 12.5px "Avenir Next","Helvetica Neue",Futura,sans-serif;letter-spacing:.3em;text-transform:uppercase;transition:opacity .4s;animation:hp 3.8s ease-in-out infinite;pointer-events:none}
+@keyframes hp{0%,60%{opacity:1}80%{opacity:.3}100%{opacity:1}}
 #intro.open{pointer-events:none}#intro.open .hint{opacity:0;animation:none}
 #intro.open .pl{transform:rotateY(-112deg);opacity:0}#intro.open .pr{transform:rotateY(112deg);opacity:0}
 body.pre canvas{transform:scale(1.2);filter:brightness(.38);transition:none}
@@ -48,6 +48,7 @@ body.pre .ui{opacity:0}.ui{transition:opacity .8s ease .9s}
 <div id="intro" aria-hidden="true">
  <div class="pn pl"><svg></svg><div class="tx"><svg class="lg" viewBox="0 0 11 6" shape-rendering="crispEdges"><rect x="8" y="0" width="1.02" height="1.02" fill="#fff"/><rect x="10" y="0" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="4" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="6" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="7" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="9" y="1" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="3" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="5" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="8" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="10" y="2" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="1" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="2" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="3" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="5" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="6" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="7" y="3" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="4" width="1.02" height="1.02" fill="#fff"/><rect x="3" y="4" width="1.02" height="1.02" fill="#fff"/><rect x="5" y="4" width="1.02" height="1.02" fill="#fff"/><rect x="0" y="5" width="1.02" height="1.02" fill="#fff"/><rect x="3" y="5" width="1.02" height="1.02" fill="#fff"/><rect x="5" y="5" width="1.02" height="1.02" fill="#fff"/><rect x="6" y="5" width="1.02" height="1.02" fill="#fff"/><rect x="7" y="5" width="1.02" height="1.02" fill="#fff"/></svg></div></div>
  <div class="pn pr"><svg></svg></div>
+ <div class="hint">Tap to open</div>
 </div>
 <div id="shk" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#7ff0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M2 10v4M20 8v8M22 10v4"/></svg><span></span></div>
 <div class="ui"><div class="chip"><span id="status"></span><button id="cam" aria-pressed="false" title="Use phone motion" aria-label="Use phone motion"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="5" width="8" height="14" rx="2"/><path d="M11 16.5h2"/><path d="M4.5 9.5c-1 1.6-1 3.4 0 5M19.5 9.5c1 1.6 1 3.4 0 5"/></svg></button><button id="ctr" title="Re-center" aria-label="Re-center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div></div>
@@ -473,13 +474,13 @@ async function enable(auto){
 }
 /* motion is the default on phones. iOS only grants it after a tap, so the first tap anywhere turns it on; other phones start straight away. Desktops keep the pointer. */
 const needsGesture=typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function';
-let firstTap=null;
+let firstTap=null;window.__hexAsk=()=>{dropFirstTap();return(needsGesture&&!motionOn)?enable(true):Promise.resolve()};
 const TAPEV=['pointerup','touchend','click'];
 function dropFirstTap(){if(firstTap){TAPEV.forEach(n=>removeEventListener(n,firstTap,true));firstTap=null}}
 btn.addEventListener('click',()=>{dropFirstTap();motionOn?disable():enable()});
 if(typeof DeviceOrientationEvent!=='undefined'&&(needsGesture||matchMedia('(pointer:coarse)').matches)){
   if(needsGesture){/* try straight away (browsers that allow it); iOS refuses without a touch, so the first touch anywhere asks instead */
-    enable(true);firstTap=e=>{if(e.target===btn||e.target===ctr)return;dropFirstTap();if(!motionOn)enable(true)};TAPEV.forEach(n=>addEventListener(n,firstTap,true))}
+    enable(true);if(!document.getElementById('intro'))firstTap=e=>{if(e.target===btn||e.target===ctr)return;dropFirstTap();if(!motionOn)enable(true)};if(firstTap)TAPEV.forEach(n=>addEventListener(n,firstTap,true))}
   else enable(true)}
 ctr.addEventListener('click',()=>{haveRef=false;fx.reset();fy.reset()});
 
@@ -677,7 +678,7 @@ addEventListener('pagehide',()=>{removeEventListener('deviceorientation',onOrien
 const intro=document.getElementById('intro'),pl=intro.querySelector('.pl svg'),pr=intro.querySelector('.pr svg');
 const NS='http://www.w3.org/2000/svg';
 function build(){
-  const vw=innerWidth,vh=innerHeight,w=vw/2,cy=vh/2,sw=Math.min(vw*.17,vh*.19),sh=Math.min(vh*.3,sw*2.5);
+  const vw=innerWidth,vh=innerHeight,w=vw/2,cy=vh/2,sw=Math.min(vw*.24,vh*.24),sh=Math.min(vh*.3,sw*2.5);
   [[pl,1],[pr,-1]].forEach(([svg,dir])=>{
     svg.setAttribute('viewBox','0 0 '+w+' '+vh);svg.innerHTML='';
     const x=dir>0?w:0,xe=dir>0?w-sw:sw,edgeOuter=dir>0?0:w;
@@ -700,7 +701,11 @@ function build(){
 build();addEventListener('resize',build);
 let opened=false;
 function open(){if(opened)return;opened=true;document.body.classList.remove('pre');document.body.classList.add('go');intro.classList.add('open');setTimeout(()=>{intro.style.display='none'},2300)}
-setTimeout(open,1400);
+intro.style.cursor='pointer';
+let asked=false;intro.addEventListener('click',()=>{if(asked)return;asked=true;const h=intro.querySelector('.hint');if(h)h.style.opacity='.0';
+  /* the tap is the gesture iOS needs: ask for motion access first, open the card once it has been answered */
+  let ask;try{ask=window.__hexAsk?window.__hexAsk():Promise.resolve()}catch(e){ask=Promise.resolve()}
+  Promise.race([Promise.resolve(ask).catch(()=>{}),new Promise(r=>setTimeout(r,7000))]).then(open)});
 })();
 </script>
 </body>
