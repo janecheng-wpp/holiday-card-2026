@@ -531,8 +531,15 @@ B.forEach(b=>{const h=Math.hypot(b.x,b.z)||1,nx=b.x/h,nz=b.z/h,o=R(.3,.85);
 const hexBase=hexG.position.clone();let hexFr=false;const hexMs=[hexHalo,hexW,hexO,hexM],hexRo=hexMs.map(m=>m.renderOrder);function hexFront(on){if(on===hexFr)return;hexFr=on;hexMs.forEach((m,i)=>{m.renderOrder=on?19+i:hexRo[i];if(i===0)return;m.material.depthTest=!on;m.material.transparent=on;m.material.needsUpdate=true})}
 const shkEl=document.getElementById('shk');let shkDone=false;
 shkEl.querySelector('span').textContent=matchMedia('(pointer:coarse)').matches?'Shake':'Shake';
-setTimeout(()=>{if(!shkDone)shkEl.classList.add('on')},5200);setTimeout(()=>shkEl.classList.remove('on'),19000);
-function shake(amp){shkDone=true;shkEl.classList.remove('on');SHK.want=Math.max(SHK.want,amp||1)}
+/* only in motion mode: up until the first shake, then again 10 s after each shake finishes */
+let shkEnd=0,shkOpenAt=0;
+setInterval(()=>{const now=performance.now();
+  if(SHK.on||SHK.want){shkEnd=now}
+  if(!document.body.classList.contains('go')||document.body.classList.contains('pre')){shkOpenAt=0;return}
+  if(!shkOpenAt)shkOpenAt=now;
+  const ready=shkDone?(now-shkEnd>10000):(now-shkOpenAt>2600);
+  shkEl.classList.toggle('on',!!(motionOn&&ready&&!SHK.on&&!SHK.want))},250);
+function shake(amp){shkDone=true;shkEnd=performance.now();shkEl.classList.remove('on');SHK.want=Math.max(SHK.want,amp||1)}
 addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();shake(1)}});
 let tapD=null;addEventListener('pointerdown',e=>{tapD={x:e.clientX,y:e.clientY,t:performance.now(),b:!!(e.target.closest&&e.target.closest('button'))}},true);
 addEventListener('pointerup',e=>{const d=tapD;tapD=null;if(!d||d.b)return;if(e.target.closest&&e.target.closest('button'))return;if(document.body.classList.contains('pre'))return;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>14||performance.now()-d.t>600)return;shake(1)},true);
