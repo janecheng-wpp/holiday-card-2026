@@ -62,12 +62,71 @@ body.pre .ui{opacity:0}.ui{transition:opacity .8s ease .9s}
 <div class="ui"><div class="chip"><span id="status"></span><button id="cam" aria-pressed="false" title="Use phone motion" aria-label="Use phone motion"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="5" width="8" height="14" rx="2"/><path d="M11 16.5h2"/><path d="M4.5 9.5c-1 1.6-1 3.4 0 5M19.5 9.5c1 1.6 1 3.4 0 5"/></svg></button><button id="ctr" title="Re-center" aria-label="Re-center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
+/* ---------- audio: everything is synthesised live with Web Audio (no files). Ambient music-box + pad loop, digital "cling" effects, mute button ---------- */
+(function(){
+const AC=window.AudioContext||window.webkitAudioContext,btn=null;
+let ctx=null,master,musicG,sfxG,noiseB,an,muted=false,started=false,timer=null,step=64,nextT=0;
+
+const E=.3,mf=m=>440*Math.pow(2,(m-69)/12),PENT=[72,74,76,79,81,84,86,88,91,93,96],pick=a=>a[Math.floor(Math.random()*a.length)];
+const CH={C:[48,55,60,64],Am:[45,52,60,64],F:[41,53,60,65],G:[43,55,59,62],Em:[40,55,59,64]};
+const CA=[CH.C,CH.C,CH.C,CH.C,CH.F,CH.F,CH.G,CH.G],CB=[CH.C,CH.Am,CH.F,CH.G,CH.C,CH.Em,CH.F,CH.G];
+/* the chorus of "Jingle Bells" (public domain) on the music box: [position in eighths, midi note, length in eighths] per bar */
+const MEL=[[[0,76,2],[2,76,2],[4,76,4]],[[0,76,2],[2,76,2],[4,76,4]],[[0,76,2],[2,79,2],[4,72,3],[7,74,1]],[[0,76,8]],
+ [[0,77,2],[2,77,2],[4,77,3],[7,77,1]],[[0,77,2],[2,76,2],[4,76,2],[6,76,1],[7,76,1]],[[0,76,2],[2,74,2],[4,74,2],[6,76,2]],[[0,74,4],[4,79,4]]];
+const ok=()=>ctx&&ctx.state==='running'&&!muted;
+function init(){ctx=new AC();const comp=ctx.createDynamicsCompressor();master=ctx.createGain();master.gain.value=0;an=ctx.createAnalyser();an.fftSize=256;
+  master.connect(comp);comp.connect(ctx.destination);comp.connect(an);
+  const len=Math.floor(ctx.sampleRate*2.4),ib=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){const d=ib.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.8)}
+  const conv=ctx.createConvolver();conv.buffer=ib;const wet=ctx.createGain();wet.gain.value=.38;conv.connect(wet);wet.connect(master);
+  musicG=ctx.createGain();musicG.gain.value=.55;musicG.connect(master);musicG.connect(conv);
+  sfxG=ctx.createGain();sfxG.gain.value=.8;sfxG.connect(master);sfxG.connect(conv);
+  noiseB=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const nd=noiseB.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1}
+const gainTo=()=>{if(ctx)master.gain.setTargetAtTime(muted?0:.9,ctx.currentTime,muted?.08:.6)};
+function env(g,t,v,a,d){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+d)}
+/* music-box / glockenspiel note */
+function bell(dest,f,t,v,d){const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),g2=ctx.createGain();o.type='sine';o2.type='sine';o.frequency.value=f;o2.frequency.value=f*2.76;
+  env(g,t,v,.004,d);g2.gain.setValueAtTime(v*.22,t);g2.gain.exponentialRampToValueAtTime(.0001,t+d*.35);o.connect(g);o2.connect(g2);g.connect(dest);g2.connect(dest);o.start(t);o2.start(t);o.stop(t+d+.05);o2.stop(t+d+.05)}
+/* digital cling: a quick upward pitch blip with a glassy square overtone */
+function ping(dest,f,t,v,d){const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),g2=ctx.createGain();o.type='sine';o2.type='square';
+  o.frequency.setValueAtTime(f*.62,t);o.frequency.exponentialRampToValueAtTime(f,t+.025);o2.frequency.value=f*3.01;
+  env(g,t,v,.003,d);g2.gain.setValueAtTime(v*.16,t);g2.gain.exponentialRampToValueAtTime(.0001,t+.06);o.connect(g);o2.connect(g2);g.connect(dest);g2.connect(dest);o.start(t);o2.start(t);o.stop(t+d+.05);o2.stop(t+.1)}
+function noise(dest,t,d,f0,f1,type,v){const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noiseB;s.loop=true;f.type=type;f.Q.value=1.2;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+d*.5);g.gain.linearRampToValueAtTime(0,t+d);s.connect(f);f.connect(g);g.connect(dest);s.start(t);s.stop(t+d+.05)}
+function pad(ch,t,d){ch.forEach(m=>[-6,6].forEach(det=>{const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.type='triangle';o.frequency.value=mf(m);o.detune.value=det;f.type='lowpass';f.frequency.value=1000;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.022,t+.7);g.gain.linearRampToValueAtTime(.015,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d+.9);o.connect(f);f.connect(g);g.connect(musicG);o.start(t);o.stop(t+d+1)}))}
+function bass(m,t){const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=mf(m);env(g,t,.1,.02,.9);o.connect(g);g.connect(musicG);o.start(t);o.stop(t+1)}
+function shaker(t,a){const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noiseB;f.type='bandpass';f.frequency.value=6800;f.Q.value=1.1;env(g,t,.02*a,.006,.07);s.connect(f);f.connect(g);g.connect(musicG);s.start(t,Math.random()*.5);s.stop(t+.1)}
+function play(n,t){const sec=Math.floor(n/64)%2,bar=Math.floor(n/8)%8,pos=n%8,ch=(sec?CA:CB)[bar];
+  if(pos===0)pad(ch,t,E*8);if(pos===0||pos===4)bass(ch[0],t);if(pos%2===1)shaker(t,pos===3||pos===7?1:.55);
+  if(sec){MEL[bar].forEach(([p,m,d])=>{if(p===pos)bell(musicG,mf(m),t,.11,Math.min(2.4,.5+d*E*1.1))})}
+  else if(Math.random()<.62){const base=ch.slice(1).map(m=>{while(m<72)m+=12;return m}),i=[0,1,2,1,2,0,1,2][pos];let m=base[i%base.length];if(Math.random()<.18)m+=12;bell(musicG,mf(m),t,.085,1.6);
+    if(Math.random()<.1)ping(musicG,mf(pick(PENT)+12),t+E*.5,.03,.5)}}
+function tick(){if(!ctx||ctx.state!=='running')return;const now=ctx.currentTime;if(nextT<now-.4)nextT=now+.05;while(nextT<now+.5){play(step,nextT);step++;nextT+=E}}
+const API={
+ start(){if(!AC)return;try{if(!ctx)init();ctx.resume();if(!started){started=true;const s=ctx.createBufferSource();s.buffer=ctx.createBuffer(1,1,22050);s.connect(ctx.destination);s.start(0);nextT=ctx.currentTime+.15;timer=setInterval(tick,100)}gainTo()}catch(e){}},
+ cling(v){if(!ok())return;ping(sfxG,mf(pick(PENT)+12),ctx.currentTime+.01,.09*(v||1),.7)},
+ glitch(){if(!ok())return;const t=ctx.currentTime;for(let i=0;i<3;i++){const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=mf(pick(PENT)+12);env(g,t+i*.05,.018,.002,.04);o.connect(g);g.connect(sfxG);o.start(t+i*.05);o.stop(t+i*.05+.06)}},
+ open(){if(!ok())return;const t=ctx.currentTime;noise(sfxG,t,.9,500,6000,'bandpass',.08);[0,2,4,5,7,9].forEach((k,i)=>ping(sfxG,mf(PENT[k]+12),t+.05+i*.085,.1,.9));[84,88,91,96].forEach(m=>bell(sfxG,mf(m),t+.65,.08,2.4))},
+ boom(){if(!ok())return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(170,t);o.frequency.exponentialRampToValueAtTime(48,t+.3);env(g,t,.32,.005,.4);o.connect(g);g.connect(sfxG);o.start(t);o.stop(t+.45);
+  noise(sfxG,t,.7,400,5500,'bandpass',.1);for(let i=0;i<12;i++)ping(sfxG,mf(pick(PENT)+12),t+.06+i*.055+Math.random()*.03,.075,.7)},
+ chime(){if(!ok())return;const t=ctx.currentTime;[84,88,91,96].forEach((m,i)=>bell(sfxG,mf(m),t+i*.07,.1,2.6));for(let i=0;i<4;i++)ping(sfxG,mf(pick(PENT)+12),t+.35+i*.07,.06,.7)},
+ sweep(){if(!ok())return;const t=ctx.currentTime;noise(sfxG,t,.9,7000,900,'bandpass',.07);for(let i=0;i<9;i++)ping(sfxG,mf(PENT[PENT.length-1-i%PENT.length]+12),t+i*.06,.07,.55);ping(sfxG,mf(96),t+.6,.1,1.2)},
+ settle(){if(!ok())return;const t=ctx.currentTime;noise(sfxG,t,.9,500,3200,'lowpass',.07);const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(120,t+.6);o.frequency.exponentialRampToValueAtTime(55,t+.95);env(g,t+.6,.32,.01,.5);o.connect(g);g.connect(sfxG);o.start(t+.6);o.stop(t+1.2);for(let i=0;i<8;i++)ping(sfxG,mf(pick(PENT)+12),t+.5+i*.055+Math.random()*.03,.04,.6)},
+ tinkle(){if(!ok())return;const t=ctx.currentTime;let x=0;for(let i=0;i<5;i++){x+=.07+Math.random()*.16;bell(sfxG,mf(pick(PENT)+12+(Math.random()<.4?12:0)),t+x,.05,1.1)}},
+ level(){if(!an)return 0;const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let m=0;for(const v of d)m=Math.max(m,Math.abs(v-128));return m},
+ state(){return{ctx:ctx&&ctx.state,started,muted}}};
+window.HX_AUDIO=API;
+document.addEventListener('visibilitychange',()=>{if(!ctx||!started)return;if(document.hidden)ctx.suspend();else ctx.resume()});
+})();
+</script>
+<script>
 (function(){
 /* ---------- constants: the screen is the window rect W x H at z=0; everything lives behind it ---------- */
 const H=1,DEP=.42,ZS=-.21,FD=.04,FT=.022,FL=.002,PI=Math.PI;
 let W=1.6,IW=1.45,IH=.85,FLOOR=-.37,sc=1;
 const BG=0x03082e,R=(a,b)=>a+Math.random()*(b-a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const au=(n,...a)=>{try{window.HX_AUDIO&&window.HX_AUDIO[n](...a)}catch(e){}};
 const sm=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const renderer=new THREE.WebGLRenderer({antialias:false});
 const isRM=()=>document.documentElement.classList.contains('rm');
@@ -593,16 +652,16 @@ function loop(){
   {const j=isRM()?0:Math.max(0,1-(t-lastShake)/.5);if(j>0&&t>=lastShake){eye.x+=R(-1,1)*.07*j;eye.y+=R(-1,1)*.05*j}}
 
   /* schedule glitches */
-  if(t>GL.nextHex){GL.hex=t;GL.hexDur=R(.55,.95);GL.lsh=[0,1,2].map(()=>Math.random()<.6?(Math.random()<.5?-1:1)*(1+Math.floor(R(0,2))):0);
+  if(t>GL.nextHex){au('glitch');GL.hex=t;GL.hexDur=R(.55,.95);GL.lsh=[0,1,2].map(()=>Math.random()<.6?(Math.random()<.5?-1:1)*(1+Math.floor(R(0,2))):0);
     hexPx.forEach(p=>{p.dx=R(-1,1);p.dy=R(-1,1);p.dz=R(0,1);p.k=Math.random()<.38?1:0});
     if(Math.random()<.75){GL.post=t;GL.postDur=R(.3,.5);GL.postAmp=R(.55,1)}
     GL.nextHex=t+R(4,8);hexActive=true;ghostM.visible=ghostC.visible=true}
   if(t>GL.nextMicro){const r=Math.random();
-    if(r<.75){for(let j=0;j<5;j++){const i=Math.floor(R(0,NS));if(B[i])GL.flicks.push({i,until:t+R(.3,.7),c:wp(PAL_ALL)})}}
+    if(r<.75){if(Math.random()<.45)au('cling',.35);for(let j=0;j<5;j++){const i=Math.floor(R(0,NS));if(B[i])GL.flicks.push({i,until:t+R(.3,.7),c:wp(PAL_ALL)})}}
     else{GL.post=t;GL.postDur=.22;GL.postAmp=.3}
     GL.nextMicro=t+R(1.1,2.6)}
 
-  if(SHK.want&&!SHK.on&&!document.body.classList.contains('pre')){SHK.on=true;hOn=true;haloB.visible=true;SHK.on=true;SHK.start=t;SHK.clk=0;SHK.amp=(.75+.25*SHK.want)*(isRM()?.4:1);lastShake=t;planMsg();
+  if(SHK.want&&!SHK.on&&!document.body.classList.contains('pre')){SHK.on=true;hOn=true;haloB.visible=true;SHK.on=true;SHK.start=t;SHK.clk=0;SHK.s1=SHK.s2=0;au('boom');SHK.amp=(.75+.25*SHK.want)*(isRM()?.4:1);lastShake=t;planMsg();
     GL.post=t;GL.postDur=.4;GL.postAmp=.45;GL.hex=t;GL.hexDur=.5;GL.lsh=[1,-1,1];hexPx.forEach(p=>{p.dx=R(-1,1);p.dy=R(-1,1);p.dz=R(0,1);p.k=1});hexActive=true;ghostM.visible=ghostC.visible=true}
   SHK.want=0;
   /* tree blocks: loose blocks detach and return, row shifts, colour flickers */
@@ -610,7 +669,7 @@ function loop(){
     if(l.start<0){if(t>l.next){const b=B[l.i],o=b.front?1:0;l.start=t;l.dur=R(1.1,2.2);const m=U*R(1,2.4);l.dir=[R(-.8,.8)*m,R(-.4,1)*m,(o?R(.1,.25):R(-.3,.3))*m]}}
     else{const p=(t-l.start)/l.dur;if(p>=1){setB(l.i,0,0,0);l.start=-1;l.next=t+R(2,8)}else{const e=Math.sin(p*PI),kk=e*e*(3-2*e);setB(l.i,l.dir[0]*kk,l.dir[1]*kk,l.dir[2]*kk)}}});
   if(GL.row){const e=env(t,GL.row.start,GL.row.dur);rowBlocks[GL.row.r].forEach(i=>{if(!B[i].gl)setB(i,GL.row.dx*e,0,0)});if(t>GL.row.start+GL.row.dur){rowBlocks[GL.row.r].forEach(i=>setB(i,0,0,0));GL.row=null}}
-  if(SHK.on){{const c=SHK.clk,sm=(a,b)=>{const u=clamp((c-a)/(b-a),0,1);return u*u*(3-2*u)};SHK.clk+=dt*(1-.3*sm(.15,.5)*(1-sm(1.4,1.9))-.4*sm(3.3,4.2))}const tt=SHK.clk,p=tt/SHK.dur,A=SHK.amp;
+  if(SHK.on){{const c=SHK.clk,sm=(a,b)=>{const u=clamp((c-a)/(b-a),0,1);return u*u*(3-2*u)};SHK.clk+=dt*(1-.3*sm(.15,.5)*(1-sm(1.4,1.9))-.4*sm(3.3,4.2))}const tt=SHK.clk,p=tt/SHK.dur,A=SHK.amp;if(tt>1.6&&!SHK.s1){SHK.s1=1;au('tinkle')}if(tt>3.0&&!SHK.s2){SHK.s2=1;au('settle')}
     if(p>=1){SHK.on=false;hOn=false;haloB.visible=false;msgHold=0;B.forEach((b,i)=>{if(b.cm){b.cm=0;body.setColorAt(i,col.setHex(b.col).multiplyScalar(b.br))}});body.instanceColor.needsUpdate=true;msgBack.visible=false;untintWalls();B.forEach((b,i)=>{b.so=[0,0,0];b.tg=null;setB(i,0,0,0)});loose.forEach(l=>{l.start=-1;l.next=t+R(2,8)});glyphs.forEach((g,gi)=>setGlyph(gi));glyphM.instanceMatrix.needsUpdate=true;
       hexG.position.copy(hexBase);hexG.rotation.set(0,0,0);hexG.scale.setScalar(HEX_SCALE);hexFront(false);glow.visible=halo.visible=true}
     else{tintWalls(tt,t);const out=eOut(Math.min(1,tt/.35)),fm=eIO(clamp((tt-.45)/.6,0,1));glow.visible=halo.visible=tt>3.9;
@@ -732,9 +791,9 @@ function build(){
 }
 build();addEventListener('resize',build);
 let opened=false;
-function open(){if(opened)return;opened=true;document.body.classList.remove('pre');document.body.classList.add('go');intro.classList.add('open');setTimeout(()=>{intro.style.display='none'},2300)}
+function open(){if(opened)return;opened=true;try{window.HX_AUDIO.open()}catch(e){}document.body.classList.remove('pre');document.body.classList.add('go');intro.classList.add('open');setTimeout(()=>{intro.style.display='none'},2300)}
 intro.style.cursor='pointer';
-let asked=false;intro.addEventListener('click',()=>{if(asked)return;asked=true;const h=intro.querySelector('.hint');if(h)h.style.opacity='.0';
+let asked=false;intro.addEventListener('click',()=>{if(asked)return;asked=true;try{window.HX_AUDIO.start()}catch(e){}const h=intro.querySelector('.hint');if(h)h.style.opacity='.0';
   /* the tap is the gesture iOS needs: ask for motion access first, open the card once it has been answered */
   let ask;try{ask=window.__hexAsk?window.__hexAsk():Promise.resolve()}catch(e){ask=Promise.resolve()}
   Promise.race([Promise.resolve(ask).catch(()=>{}),new Promise(r=>setTimeout(r,7000))]).then(open)});
