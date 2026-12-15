@@ -28,8 +28,8 @@ button[aria-pressed="true"]{background:#14c9a8;color:#032}
 #intro .pn{position:absolute;top:0;width:50%;height:100%;backface-visibility:hidden;will-change:transform,opacity;transition:transform 1.7s cubic-bezier(.65,.02,.2,1),opacity .5s ease 1.3s}
 #intro .pl{left:0;transform-origin:0 50%}#intro .pr{right:0;transform-origin:100% 50%}
 #intro svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
-#intro .tx{position:absolute;left:clamp(18px,4vw,56px);top:clamp(22px,5vh,64px);color:#fff;font:300 clamp(11px,1.5vw,19px)/1.25 "Avenir Next","Helvetica Neue",Futura,"Trebuchet MS",sans-serif;letter-spacing:.22em;text-transform:uppercase;text-shadow:0 0 6px rgba(255,255,255,.35);pointer-events:none}
-#intro .lg{position:static;width:clamp(96px,13vw,176px);height:auto;filter:drop-shadow(0 0 6px rgba(255,255,255,.35));display:block;margin:0 0 22px;overflow:visible}
+#intro .tx{position:absolute;--m:clamp(18px,4vw,56px);--lw:clamp(96px,13vw,176px);left:var(--m);top:calc(var(--m) - var(--lw)/11);color:#fff;font:300 clamp(11px,1.5vw,19px)/1.25 "Avenir Next","Helvetica Neue",Futura,"Trebuchet MS",sans-serif;letter-spacing:.22em;text-transform:uppercase;text-shadow:0 0 6px rgba(255,255,255,.35);pointer-events:none}
+#intro .lg{position:static;width:var(--lw);height:auto;filter:drop-shadow(0 0 6px rgba(255,255,255,.35));display:block;margin:0 0 22px;overflow:visible}
 #intro .sp{position:absolute;left:auto;top:auto;right:clamp(24px,7vw,110px);bottom:clamp(24px,9vh,100px);width:34px;height:34px;pointer-events:none}
 #intro .hint{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font:700 12.5px "Avenir Next","Helvetica Neue",Futura,sans-serif;letter-spacing:.3em;text-transform:uppercase;transition:opacity .4s;animation:hp 3.8s ease-in-out infinite;pointer-events:none}
 @keyframes hp{0%,60%{opacity:1}80%{opacity:.3}100%{opacity:1}}
@@ -353,7 +353,7 @@ function pstar(c){const g=new THREE.Group(),m=bas(c);
 
 /* travelling neon lines, light streaks and scrolling data strips */
 const LN=[];
-for(let i=0;i<12;i++){const mid=i>=8&&i<10,fg=i>=10;LN.push({y:R(-.42,.44),z:fg?R(-.08,-.1):mid?R(-.2,-.32):R(-DEP+.04,-DEP+.2),len:R(.12,.42),th:fg?.0028:mid?.0035:R(.004,.012),sp:(Math.random()<.5?-1:1)*R(.025,.1),x0:R(0,1),c:[C.cyan,C.mag,C.yellow,C.white,C.cyan,C.mag][i%6],bl:mid,on:!mid,next:R(1,4)});}
+for(let i=0;i<12;i++){const mid=i>=8&&i<10,fg=i>=10;LN.push({y:R(-.42,.44),z:fg?R(-.06,-.03):mid?R(-.12,-.07):R(-.2,-.13),len:R(.12,.42),th:fg?.0028:mid?.0035:R(.004,.012),sp:(Math.random()<.5?-1:1)*R(.025,.1),x0:R(0,1),c:[C.cyan,C.mag,C.yellow,C.white,C.cyan,C.mag][i%6],bl:mid,on:!mid,next:R(1,4)});}
 const lines=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),bas(0xffffff,{map:streakT,transparent:true,blending:ADD,depthWrite:false,side:THREE.DoubleSide}),LN.length);
 lines.frustumCulled=false;LN.forEach((l,i)=>lines.setColorAt(i,col.setHex(l.c)));lines.renderOrder=2;scene.add(lines);
 const strips=[[.78,.5,'#7ff4ff','#ff7ae8'],[.31,.8,'#ff7ae8','#7ff4ff'],[-.12,.6,'#7ff4ff','#ff7ae8'],[-.55,.85,'#ff7ae8','#7ff4ff'],[.58,.4,'#ff7ae8','#7ff4ff']].map(([yf,wf,c1,c2])=>[yf+R(-.07,.07),wf,-DEP+.004,0xffffff,c1,c2,.55]).map(([yf,wf,z,_c,c1,c2,op],i)=>{
