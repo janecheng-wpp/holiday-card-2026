@@ -537,7 +537,7 @@ setInterval(()=>{const now=performance.now();
   if(SHK.on||SHK.want){shkEnd=now}
   if(!document.body.classList.contains('go')||document.body.classList.contains('pre')){shkOpenAt=0;return}
   if(!shkOpenAt)shkOpenAt=now;
-  const ready=shkDone?(now-shkEnd>10000):(now-shkOpenAt>2600);
+  const ready=shkDone?(now-shkEnd>5000):(now-shkOpenAt>2600);
   shkEl.classList.toggle('on',!!(motionOn&&ready&&!SHK.on&&!SHK.want))},250);
 function shake(amp){shkDone=true;shkEnd=performance.now();shkEl.classList.remove('on');SHK.want=Math.max(SHK.want,amp||1)}
 addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();shake(1)}});
@@ -685,7 +685,7 @@ addEventListener('pagehide',()=>{removeEventListener('deviceorientation',onOrien
 const intro=document.getElementById('intro'),pl=intro.querySelector('.pl svg'),pr=intro.querySelector('.pr svg');
 const NS='http://www.w3.org/2000/svg';
 function build(){
-  const vw=innerWidth,vh=innerHeight,w=vw/2,cy=vh/2,sw=Math.min(vw*.24,vh*.24),sh=Math.min(vh*.3,sw*2.5);
+  const vw=innerWidth,vh=innerHeight,w=vw/2,cy=vh/2,sw=Math.min(vw*.27,vh*.27),sh=Math.min(vh*.3,sw*2.5);
   [[pl,1],[pr,-1]].forEach(([svg,dir])=>{
     svg.setAttribute('viewBox','0 0 '+w+' '+vh);svg.innerHTML='';
     const x=dir>0?w:0,xe=dir>0?w-sw:sw,edgeOuter=dir>0?0:w;
