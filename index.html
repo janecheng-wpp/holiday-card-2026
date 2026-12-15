@@ -474,10 +474,12 @@ async function enable(auto){
 /* motion is the default on phones. iOS only grants it after a tap, so the first tap anywhere turns it on; other phones start straight away. Desktops keep the pointer. */
 const needsGesture=typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function';
 let firstTap=null;
-function dropFirstTap(){if(firstTap){removeEventListener('pointerdown',firstTap);firstTap=null}}
+const TAPEV=['pointerup','touchend','click'];
+function dropFirstTap(){if(firstTap){TAPEV.forEach(n=>removeEventListener(n,firstTap,true));firstTap=null}}
 btn.addEventListener('click',()=>{dropFirstTap();motionOn?disable():enable()});
 if(typeof DeviceOrientationEvent!=='undefined'&&(needsGesture||matchMedia('(pointer:coarse)').matches)){
-  if(needsGesture){firstTap=e=>{if(e.target===btn||e.target===ctr)return;dropFirstTap();if(!motionOn)enable(true)};addEventListener('pointerdown',firstTap)}
+  if(needsGesture){/* try straight away (browsers that allow it); iOS refuses without a touch, so the first touch anywhere asks instead */
+    enable(true);firstTap=e=>{if(e.target===btn||e.target===ctr)return;dropFirstTap();if(!motionOn)enable(true)};TAPEV.forEach(n=>addEventListener(n,firstTap,true))}
   else enable(true)}
 ctr.addEventListener('click',()=>{haveRef=false;fx.reset();fy.reset()});
 
