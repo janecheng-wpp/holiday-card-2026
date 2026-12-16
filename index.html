@@ -24,7 +24,7 @@ button{display:flex;align-items:center;justify-content:center;width:44px;height:
 button[aria-pressed="true"]{background:#14c9a8;color:#032}
 #ctr{display:none;background:rgba(6,16,90,.55);color:var(--ink);font-weight:400;box-shadow:none}
 
-#intro{position:fixed;inset:0;z-index:50;perspective:1700px;perspective-origin:50% 50%;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#intro{touch-action:none;position:fixed;inset:0;z-index:50;perspective:1700px;perspective-origin:50% 50%;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #intro .pn{position:absolute;top:0;width:50%;height:100%;backface-visibility:hidden;will-change:transform,opacity;transition:transform 1.7s cubic-bezier(.65,.02,.2,1),opacity .5s ease 1.3s}
 #intro .pl{left:0;transform-origin:0 50%}#intro .pr{right:0;transform-origin:100% 50%}
 #intro svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
@@ -614,7 +614,11 @@ B.forEach(b=>{const h=Math.hypot(b.x,b.z)||1,nx=b.x/h,nz=b.z/h,o=R(.3,.85);
   b.sd=[nx*o+R(-.1,.1),R(-.05,.5)+(b.y-.45)*.45,(()=>{const r=Math.random();return r<.3?R(-.2,-.05):r<.72?R(.15,.4):R(.62,1.0)})()+nz*.08];b.srx=R(-3,3);b.sry=R(-3,3);b.srz=R(-3,3);b.sdl=(b.r<0?0:b.r/N)*.16+R(0,.04);b.so=[0,0,0];b.keep=Math.random()<.14;b.fly=Math.random()<.2});
 const hexBase=hexG.position.clone();let hexFr=false;const hexMs=[hexHalo,hexW,hexO,hexM],hexRo=hexMs.map(m=>m.renderOrder);function hexFront(on){if(on===hexFr)return;hexFr=on;hexMs.forEach((m,i)=>{m.renderOrder=on?19+i:hexRo[i];if(i===0)return;m.material.depthTest=!on;m.material.transparent=on;m.material.needsUpdate=true})}
 const shkEl=document.getElementById('shk');let shkDone=false;
-shkEl.querySelector('span').textContent=matchMedia('(pointer:coarse)').matches?'Shake':'Shake';
+/* the hint follows how the person can trigger the explosion: shake (phone with motion on), tap (phone, motion off), click (laptop) */
+const shkTxt=shkEl.querySelector('span'),shkSvg=shkEl.querySelector('svg'),coarse=matchMedia('(pointer:coarse)').matches;
+const SHK_ICON={shake:'<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M2 10v4M20 8v8M22 10v4"/>',tap:'<circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2"/>',click:'<path d="M6 3.5l12 7.2-5.3 1.4L10.4 18z"/><path d="M13.6 13.6l4.4 4.4"/>'};
+let shkMode='';function shkSet(m){if(m===shkMode)return;shkMode=m;shkTxt.textContent=m==='shake'?'Shake':m==='tap'?'Tap':'Click';shkSvg.innerHTML=SHK_ICON[m];shkSvg.style.animation=m==='shake'?'':'none'}
+shkSet(motionOn?'shake':coarse?'tap':'click');
 /* only in motion mode: up until the first shake, then again 10 s after each shake finishes */
 let shkEnd=0,shkOpenAt=0;
 setInterval(()=>{const now=performance.now();
@@ -622,11 +626,18 @@ setInterval(()=>{const now=performance.now();
   if(!document.body.classList.contains('go')||document.body.classList.contains('pre')){shkOpenAt=0;return}
   if(!shkOpenAt)shkOpenAt=now;
   const ready=shkDone?(now-shkEnd>5000):(now-shkOpenAt>2600);
-  shkEl.classList.toggle('on',!!(motionOn&&ready&&!SHK.on&&!SHK.want))},250);
+  shkSet(motionOn?'shake':coarse?'tap':'click');shkEl.classList.toggle('on',!!(ready&&!SHK.on&&!SHK.want))},250);
 function shake(amp){shkDone=true;shkEnd=performance.now();shkEl.classList.remove('on');SHK.want=Math.max(SHK.want,amp||1)}
 addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();shake(1)}});
+/* tapping the HEX logo while the tree is idle opens the HEX site: the logo's footprint is projected through the live camera, so it follows the parallax */
+const HEX_URL='https://www.wearehex.ai/',hv=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
+function hexRect(){hexG.updateWorldMatrix(true,false);const a=5.5*HP,b=3.2*HP;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  [[-a,-b],[a,-b],[a,b],[-a,b]].forEach(([x,y],i)=>{hv[i].set(x,y,0).applyMatrix4(hexG.matrixWorld).project(cam);const px=(hv[i].x+1)/2*innerWidth,py=(1-hv[i].y)/2*innerHeight;x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py)});
+  return{x0,y0,x1,y1}}
+function hitHex(x,y){if(SHK.on||SHK.want||document.body.classList.contains('pre'))return false;const r=hexRect(),pad=14;return x>=r.x0-pad&&x<=r.x1+pad&&y>=r.y0-pad&&y<=r.y1+pad}
+window.__hexRect=hexRect;
 let tapD=null;addEventListener('pointerdown',e=>{tapD={x:e.clientX,y:e.clientY,t:performance.now(),b:!!(e.target.closest&&e.target.closest('button'))}},true);
-addEventListener('pointerup',e=>{const d=tapD;tapD=null;if(!d||d.b)return;if(e.target.closest&&e.target.closest('button'))return;if(document.body.classList.contains('pre'))return;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>14||performance.now()-d.t>600)return;shake(1)},true);
+addEventListener('pointerup',e=>{const d=tapD;tapD=null;if(!d||d.b)return;if(e.target.closest&&e.target.closest('button'))return;if(document.body.classList.contains('pre'))return;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>14||performance.now()-d.t>600)return;if(hitHex(e.clientX,e.clientY)){window.open(HEX_URL,'_blank','noopener');return}shake(1)},true);
 renderer.domElement.style.cursor='pointer';
 const eOut=x=>1-Math.pow(1-x,3),eIO=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,eBack=x=>{const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
 let lastShake=-99;
@@ -793,10 +804,13 @@ build();addEventListener('resize',build);
 let opened=false;
 function open(){if(opened)return;opened=true;try{window.HX_AUDIO.open()}catch(e){}document.body.classList.remove('pre');document.body.classList.add('go');intro.classList.add('open');setTimeout(()=>{intro.style.display='none'},2300)}
 intro.style.cursor='pointer';
-let asked=false;intro.addEventListener('click',()=>{if(asked)return;asked=true;try{window.HX_AUDIO.start()}catch(e){}const h=intro.querySelector('.hint');if(h)h.style.opacity='.0';
-  /* the tap is the gesture iOS needs: ask for motion access first, open the card once it has been answered */
+let asked=false;
+/* any touch interaction opens the card: a tap, a swipe or a drag. The release of the gesture is what iOS accepts for the audio and motion prompts */
+function go(){try{window.HX_AUDIO.start()}catch(e){}if(asked)return;asked=true;const h=intro.querySelector('.hint');if(h)h.style.opacity='.0';
+  /* the gesture is what iOS needs: ask for motion access first, open the card once it has been answered */
   let ask;try{ask=window.__hexAsk?window.__hexAsk():Promise.resolve()}catch(e){ask=Promise.resolve()}
-  Promise.race([Promise.resolve(ask).catch(()=>{}),new Promise(r=>setTimeout(r,7000))]).then(open)});
+  Promise.race([Promise.resolve(ask).catch(()=>{}),new Promise(r=>setTimeout(r,7000))]).then(open)}
+['pointerup','touchend','click'].forEach(n=>intro.addEventListener(n,go));
 })();
 </script>
 </body>
