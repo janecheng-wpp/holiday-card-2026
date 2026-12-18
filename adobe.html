@@ -591,8 +591,8 @@ let hexActive=false,lastSweep=-1,fragD=new THREE.Object3D();
 const RUSH={on:false,start:0,dur:9.5,k:0,nf:0},EGG=Math.max(1,+((/[?&]egg=(\d+)/.exec(location.search)||[0,10])[1])),SPD0=1;let eggN=0;
 const SHK={start:-99,dur:4.9,on:false,amp:1,want:0,colored:false,slot:null};
 /* messages the blocks spell out mid-shake: one per shake, in order, looping */
-const MSGS=[['HAPPY HOLIDAYS',[0xffffff,C.cyan]],['FROM HEX + ADOBE',[0xffffff,C.cyan,C.adobe]],['THE FIRST OF MANY GREAT CHAPTERS',[0xffffff,C.adobe,C.cyan]],['THE BEST GIFT THIS YEAR',[0xffffff,C.cyan,C.adobe]],['WITH LOVE FROM THE FIRST NY COHORT \u2665',[0xffffff,C.cyan,C.adobe]]];
-/* order: exactly as listed (Happy Holidays, From HEX + Adobe, the two chapter lines, then the love note to close), then it starts again */
+const MSGS=[['HAPPY HOLIDAYS',[0xffffff,C.cyan]],['FROM HEX',[0xffffff,C.cyan]],['FIRST OF MANY GREAT CHAPTERS',[0xffffff,C.adobe,C.cyan]],['BEST GIFT THIS YEAR',[0xffffff,C.cyan,C.adobe]],['WITH LOVE FROM THE FIRST NY COHORT \u2665',[0xffffff,C.cyan,C.adobe]]];
+/* order: exactly as listed (Happy Holidays, From HEX, the two chapter lines, then the love note to close), then it starts again */
 let msgQ=[];
 let forceMsg=null;
 function nextMsg(){if(forceMsg){const m=forceMsg;forceMsg=null;return m}if(!msgQ.length)msgQ=MSGS.map((m,i)=>i);return MSGS[msgQ.shift()]}
