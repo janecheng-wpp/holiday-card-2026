@@ -377,9 +377,9 @@ const ghostC=new THREE.InstancedMesh(boxG,bas(C.cyan,{transparent:true,opacity:.
 function setHex(mesh,i,ox,oy,oz,s){const p=hexPx[i],L=HEX_LAYER.get(mesh)||[.92,.2,.8];D.position.set(p.x+ox,p.y+oy,HP*L[1]+oz);D.rotation.set(0,0,0);D.scale.set(HP*L[0]*s,HP*L[0]*s,HP*L[2]*s);D.updateMatrix();mesh.setMatrixAt(i,D.matrix)}
 hexPx.forEach((p,i)=>{setHex(hexHalo,i,0,0,0,1);setHex(hexW,i,0,0,0,1);hexHalo.setColorAt(i,col.setHex(p.base));setHex(hexO,i,0,0,0,1);setHex(hexM,i,0,0,0,1);setHex(ghostM,i,0,0,0,1);setHex(ghostC,i,0,0,0,1);hexM.setColorAt(i,col.setHex(0x000000));hexO.setColorAt(i,col.setHex(p.base))});
 
-/* the Adobe mark replaces the star, in white, swaying so it stays readable */
+/* the Adobe mark replaces the star as the tree's light: same shape and outlines, lit from inside in Adobe red, with a soft red halo and a red light on the top cubes */
 const AD=[[[6.27,10.22],[10.66,10.22],[16.86,25.16],[12.22,25.16],[8.3,15.24],[5.71,21.75],[8.79,21.75],[10.02,25.16],[0,25.16]]];
-const adMat=new THREE.MeshStandardMaterial({color:0xd81000,emissive:0x4a0500,emissiveIntensity:.45,roughness:.35,metalness:.1,flatShading:true});
+const adMat=new THREE.MeshStandardMaterial({color:0xeb1000,emissive:0xeb1000,emissiveIntensity:.95,roughness:.35,metalness:.1,flatShading:true});
 const adOut=new THREE.MeshBasicMaterial({color:0x030830}),adKey=new THREE.MeshBasicMaterial({color:0xc9cde6}),star=new THREE.Group();
 AD.forEach(pts=>{const sh=new THREE.Shape();pts.forEach(([x,y],i)=>{const X=(x-8.43)*.0075,Y=-(y-17.69)*.0075;i?sh.lineTo(X,Y):sh.moveTo(X,Y)});sh.closePath();
   const eg=new THREE.ExtrudeGeometry(sh,{depth:.008,bevelEnabled:false});
@@ -387,7 +387,7 @@ AD.forEach(pts=>{const sh=new THREE.Shape();pts.forEach(([x,y],i)=>{const X=(x-8
 star.position.set(0,Y0+N*UY+.06,-.02);show.add(star);
 const xm=new THREE.Group(),xMat=new THREE.MeshBasicMaterial({color:0xd6dcf2});[.7854,-.7854].forEach(r=>{const b=new THREE.Mesh(boxG,xMat);b.scale.set(.058,.0075,.012);b.rotation.z=r;xm.add(b)});xm.visible=false;show.add(xm);
 const starHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:flakeT,color:0xff3a22,blending:ADD,transparent:true,depthWrite:false,opacity:.8}));
-starHalo.scale.set(.3,.3,1);starHalo.position.copy(star.position);starHalo.position.z=.01;show.add(starHalo);
+starHalo.scale.set(.58,.58,1);const topLight=new THREE.PointLight(0xff2a10,0,1.1);scene.add(topLight);starHalo.position.copy(star.position);starHalo.position.z=.01;show.add(starHalo);
 
 /* neon rings made of chunky dashes, orbiting at different heights */
 /* flowing ribbons that spiral up the tree: a thin bright core inside a soft glow, fading out at both ends */
@@ -762,7 +762,7 @@ function loop(){
   rings.forEach((r,i)=>{r.spin.rotation.y=tw*r.sp*.18*(i%2?-1:1);r.g.rotation.y=Math.sin(t*.14+i*2.1)*.2;r.g.rotation.z=Math.sin(t*.18+i*1.7)*.05});
   {const hx=hexG.position,k=lockK;xm.visible=k>.02;xm.position.set(hx.x+.1845*k,hx.y,hx.z+.006);xm.scale.setScalar(Math.max(.001,k));
   const ky=Y0+N*UY+.06+Math.sin(tw*1.6)*.006;star.position.set((hx.x+.321)*k,ky+(hx.y-ky)*k,-.02+(hx.z+.02)*k);star.rotation.y=Math.sin(tw*1.1)*.55*(1-k);star.scale.setScalar(1+.25*k+.12*bf*RUSH.k);starHalo.position.set(star.position.x,star.position.y,star.position.z+.03)}
-  {const bn=(Math.abs(Math.sin(tw*5.2))*.012+.01*bf)*RUSH.k*rj;show.rotation.y=Math.sin(tw*2.6)*.1*RUSH.k*rj;mir.c.rotation.y=show.rotation.y;show.position.y=FLOOR+bn;mir.c.position.y=FLOOR-bn}starHalo.material.opacity=.05+.02*Math.sin(t*2.3)+.06*bf*RUSH.k;
+  {const bn=(Math.abs(Math.sin(tw*5.2))*.012+.01*bf)*RUSH.k*rj;show.rotation.y=Math.sin(tw*2.6)*.1*RUSH.k*rj;mir.c.rotation.y=show.rotation.y;show.position.y=FLOOR+bn;mir.c.position.y=FLOOR-bn}/* the topper breathes slowly and pulses on the party beat */{const gl=(isRM()?1:.9+.1*Math.sin(t*1.8))*(1+.4*bf*RUSH.k);starHalo.material.opacity=.62*gl;adMat.emissiveIntensity=.95*gl;topLight.intensity=3.4*gl;star.getWorldPosition(topLight.position)}
   frags.forEach((f,i)=>{const c=((t/f.P+f.ph)%1+1)%1,kk=sm(0,.12,c)*(1-sm(.28,.42,c)),w=1-kk;
     fragD.position.set(f.F[0]+(f.S[0]-f.F[0])*kk+Math.sin(t*.7*f.sp+f.ph*20)*.02*w,f.F[1]+(f.S[1]-f.F[1])*kk+Math.sin(t*.9*f.sp+f.ph*13)*.025*w,f.F[2]+(f.S[2]-f.F[2])*kk+Math.cos(t*.6*f.sp+f.ph*9)*.02*w);
     fragD.rotation.set(0,0,0);fragD.scale.setScalar(f.s*(1-.35*kk));fragD.updateMatrix();frag.setMatrixAt(i,fragD.matrix)});
